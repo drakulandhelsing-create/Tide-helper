@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tide Helper — подбор ПК, каталог и ИИ-помощник</title>
+<style>
+:root{
+  --bg:#090506;--sidebar:rgba(24,9,13,.62);--panel:rgba(25,12,15,.52);--panel2:rgba(42,16,22,.46);
+  --green:#ff3b4e;--mint:#ffc2c8;--gold:#ffd166;--red:#ff2442;
+  --text:#fff5f6;--muted:#c9a6ab;--line:rgba(255,194,200,.14);--glass-hi:rgba(255,255,255,.18);
+  --shadow:0 18px 50px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12);
+  --side-w:260px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{
+  background:radial-gradient(ellipse at 90% 0%,#7a1424 0,transparent 46%),
+             radial-gradient(ellipse at 10% 80%,#450c16 0,transparent 48%),
+             radial-gradient(ellipse at 50% 45%,#2e0911 0,transparent 60%),
+             var(--bg);
+  background-attachment:fixed;
+  color:var(--text);
+  font:15.5px/1.52 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  display:flex;
+}
+
+/* Snow */
+.snow{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.flake{position:absolute;top:-20px;color:#ffe3e6;opacity:.35;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+
+/* Left Sidebar Menu — Glass */
+.sidebar{
+  position:fixed;top:0;left:0;bottom:0;width:var(--side-w);
+  background:linear-gradient(180deg,rgba(36,11,17,.68),rgba(12,5,7,.74));
+  backdrop-filter:blur(22px) saturate(145%);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+  border-right:1px solid var(--glass-hi);
+  box-shadow:8px 0 36px rgba(0,0,0,.45), inset -1px 0 0 rgba(255,255,255,.06);
+  padding:20px 14px;display:flex;flex-direction:column;gap:18px;
+  z-index:30;transition:transform .25s ease;
+}
+.logo{font-weight:900;font-size:22px;letter-spacing:-0.8px;padding:4px 8px;display:flex;flex-direction:column}
+.logo span{color:var(--green)}
+.logo small{font-size:10px;color:var(--gold);letter-spacing:1.4px;margin-top:2px;font-weight:700}
+
+.side-nav{display:flex;flex-direction:column;gap:6px;flex:1;overflow-y:auto}
+.side-nav button{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  border:1px solid rgba(255,255,255,.04);background:rgba(255,255,255,.02);color:var(--muted);
+  padding:11px 13px;border-radius:14px;cursor:pointer;font:inherit;font-weight:600;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:transform .16s ease, background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.side-nav button:hover{
+  background:rgba(255,255,255,.09);color:var(--text);
+  border-color:rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);
+  transform:translateX(2px);
+}
+.side-nav button.active{
+  background:linear-gradient(120deg,rgba(255,59,78,.28),rgba(255,255,255,.08));
+  color:var(--mint);border-color:rgba(255,140,152,.5);
+  box-shadow:0 6px 20px rgba(255,59,78,.18), inset 0 1px 0 rgba(255,255,255,.28);
+}
+.side-nav .ai-pill{
+  margin-left:auto;background:linear-gradient(135deg,#ffe184,#ffd166);color:#2a0d12;font-size:10px;
+  font-weight:800;padding:2px 7px;border-radius:99px;
+  box-shadow:0 2px 10px rgba(255,209,102,.35);
+}
+
+.side-foot{
+  border-top:1px solid var(--line);padding-top:14px;font-size:12px;color:var(--muted);
+}
+.side-foot label{display:block;color:var(--mint);font-weight:600;margin-bottom:6px;font-size:12px}
+
+/* Mobile Header — Glass */
+.mobile-top{
+  display:none;position:fixed;top:0;left:0;right:0;height:56px;z-index:25;
+  background:rgba(20,8,11,.68);backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  border-bottom:1px solid var(--glass-hi);
+  padding:0 14px;align-items:center;justify-content:space-between;
+}
+.menu-btn{
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:var(--text);
+  padding:8px 12px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+  transition:.15s;
+}
+.menu-btn:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.32)}
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);z-index:28}
+.overlay.open{display:block}
+
+/* Main Content */
+main{
+  margin-left:var(--side-w);flex:1;padding:28px 32px 80px;max-width:1280px;
+  position:relative;z-index:2;width:100%;
+}
+.section{display:none}.section.active{display:block;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Hero — Frosted Glass */
+.hero{
+  position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.22);border-radius:26px;
+  padding:38px;
+  background:linear-gradient(125deg,rgba(120,18,34,.55),rgba(27,8,12,.48) 58%,rgba(88,30,22,.46));
+  backdrop-filter:blur(22px) saturate(145%);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+  box-shadow:var(--shadow);
+}
+.hero:before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.02) 38%,transparent 62%);
+}
+.hero:after{
+  content:"❄ ✦ ❄";position:absolute;right:28px;top:18px;color:#ffe3e6;
+  font-size:28px;opacity:.45;letter-spacing:14px;
+}
+.eyebrow{color:var(--gold);font-weight:800;text-transform:uppercase;letter-spacing:1.8px;font-size:11.5px}
+.hero h1{font-size:clamp(30px,5vw,52px);line-height:1.06;margin:10px 0 12px;max-width:680px;position:relative}
+.hero p{color:#efe0e2;max-width:620px;font-size:16.5px;margin:0;position:relative}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;position:relative}
+
+/* Glass Buttons */
+.btn{
+  border:1px solid rgba(255,255,255,.2);padding:11px 17px;border-radius:14px;cursor:pointer;
+  font:inherit;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 8px 24px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.28);
+  transition:transform .16s ease, filter .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.btn:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.36);box-shadow:0 12px 28px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.38)}
+.btn:active{transform:translateY(0)}
+.primary{
+  background:linear-gradient(135deg,rgba(255,59,78,.82),rgba(196,18,42,.72));
+  color:#fff;border-color:rgba(255,160,170,.5);
+}
+.primary:hover{filter:brightness(1.1);box-shadow:0 10px 30px rgba(255,46,67,.35), inset 0 1px 0 rgba(255,255,255,.4)}
+.secondary{
+  background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:var(--text);
+}
+.secondary:hover{background:rgba(255,255,255,.15)}
+.gold-btn{
+  background:linear-gradient(135deg,rgba(255,214,102,.92),rgba(240,179,60,.85));
+  color:#2a0d12;border-color:rgba(255,244,200,.65);
+}
+.gold-btn:hover{filter:brightness(1.06);box-shadow:0 10px 28px rgba(255,209,102,.32), inset 0 1px 0 rgba(255,255,255,.55)}
+
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:26px 0 16px;flex-wrap:wrap}
+.section h2{font-size:26px;margin:0}
+.section-head p{color:var(--muted);margin:4px 0 0;font-size:14.5px}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.card{
+  position:relative;
+  background:linear-gradient(155deg,rgba(54,20,28,.48),rgba(22,10,13,.56));
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid rgba(255,255,255,.16);
+  border-top-color:rgba(255,255,255,.24);
+  border-radius:20px;padding:18px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  box-shadow:var(--shadow);
+  transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.card:hover{
+  transform:translateY(-2px);
+  border-color:rgba(255,194,200,.34);
+  box-shadow:0 22px 54px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.card h3{margin:6px 0 6px;font-size:18px}
+.card p{color:var(--muted);margin:0 0 10px;font-size:14px}
+.tag{
+  display:inline-block;border:1px solid rgba(255,194,200,.32);border-radius:99px;
+  padding:3px 10px;color:var(--mint);font-size:11.5px;width:fit-content;
+  background:rgba(255,255,255,.06);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.part-icon{font-size:30px}
+.meta{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px;color:var(--muted);font-size:12.5px;align-items:center}
+.price-box{text-align:right}
+.price{color:var(--gold);font-weight:800;font-size:15px;display:block}
+.price-used{color:var(--mint);font-size:12px;font-weight:600;display:block}
+
+.check-price-btn{
+  margin-top:10px;width:100%;padding:9px 12px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.2);
+  background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  color:var(--mint);font:inherit;font-size:13px;font-weight:700;cursor:pointer;
+  text-decoration:none;text-align:center;display:block;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+  transition:background .16s ease, border-color .16s ease, color .16s ease, transform .14s ease;
+}
+.check-price-btn:hover{
+  background:linear-gradient(135deg,rgba(255,59,78,.32),rgba(255,255,255,.10));
+  border-color:rgba(255,120,135,.55);color:#fff;transform:translateY(-1px);
+}
+.price-check-row{display:flex;gap:6px;margin-top:12px;align-items:stretch}
+.price-check-row select{
+  width:auto;min-width:118px;padding:8px 9px;font-size:12.5px;border-radius:12px;
+  background:rgba(16,8,10,.55);color:var(--mint);border:1px solid rgba(255,255,255,.18);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.price-check-row .check-price-btn{margin-top:0;flex:1;padding:8px 10px}
+
+/* Inputs & Controls — Glass */
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px;align-items:flex-start}
+.search-wrap{position:relative;min-width:240px;flex:1}
+input,select,textarea{
+  background:rgba(18,8,11,.52);color:var(--text);border:1px solid rgba(255,255,255,.16);
+  padding:11px 13px;border-radius:12px;font:inherit;width:100%;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35);
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(255,95,112,.65);box-shadow:0 0 0 3px rgba(255,59,78,.18)}
+.controls select{width:auto;min-width:170px}
+.suggestions{
+  position:absolute;top:calc(100% + 4px);left:0;right:0;
+  background:rgba(22,9,13,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.2);border-radius:14px;z-index:20;max-height:260px;
+  overflow-y:auto;box-shadow:var(--shadow);display:none;
+}
+.suggestions.open{display:block}
+.suggestion-item{padding:9px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);font-size:13.5px}
+.suggestion-item:last-child{border-bottom:0}
+.suggestion-item:hover{background:rgba(255,255,255,.08)}
+.sug-price{color:var(--gold);font-weight:700;white-space:nowrap}
+
+/* Tables & Lists — Glass */
+.compare-wrap{overflow-x:auto}
+.compare-table{
+  width:100%;border-collapse:collapse;min-width:600px;
+  background:rgba(25,11,15,.52);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.15);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);
+}
+.compare-table th,.compare-table td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.compare-table th{color:var(--mint);background:rgba(255,59,78,.14)}
+.compare-table td:first-child{color:var(--muted);width:24%}
+.compare-selects{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+
+.diy-grid,.budget-inputs-2{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:12px 0}
+.diy-grid label,.budget-inputs-2 label{display:flex;flex-direction:column;gap:5px;color:var(--mint);font-size:13.5px;font-weight:600}
+.totals-panel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.total-box{
+  background:rgba(15,6,9,.52);border:1px solid rgba(255,255,255,.14);border-radius:14px;
+  padding:14px;text-align:center;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+.total-box span{font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px}
+.total-box b{font-size:22px}
+.total-box.new b{color:var(--gold)}
+.total-box.used b{color:var(--mint)}
+.note{
+  border-left:3px solid var(--gold);padding:11px 14px;
+  background:rgba(244,201,107,.10);color:#f0dde0;border-radius:0 12px 12px 0;
+  margin-top:14px;font-size:13.5px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+
+/* Budget auto-builder */
+.budget-panel{
+  background:linear-gradient(155deg,rgba(54,20,28,.5),rgba(22,10,13,.58));
+  backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:20px;margin-bottom:16px;
+  box-shadow:var(--shadow);
+}
+.budget-quick{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.budget-chip{
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:var(--text);
+  padding:7px 12px;border-radius:99px;font-size:12.5px;cursor:pointer;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+  transition:.15s;
+}
+.budget-chip:hover{background:rgba(255,59,78,.24);border-color:rgba(255,140,152,.55);color:#fff}
+.budget-status{color:var(--muted);font-size:14px;margin:10px 0 14px}
+.budget-diff{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:99px;display:inline-block;backdrop-filter:blur(8px)}
+.budget-diff.ok{background:rgba(255,209,102,.16);color:var(--gold);border:1px solid rgba(255,209,102,.45)}
+.budget-diff.over{background:rgba(230,91,97,.18);color:#ff9ba0;border:1px solid rgba(230,91,97,.45)}
+.market-badges{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.market-badge{
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:12px;
+  padding:6px 10px;font-size:12px;color:var(--muted);backdrop-filter:blur(8px);
+}
+.market-badge b{color:var(--gold);display:block;font-size:13.5px}
+.market-badge.active-m{border-color:rgba(255,95,112,.65);background:rgba(255,59,78,.16)}
+.auto-part-list{list-style:none;padding:0;margin:12px 0}
+.auto-part-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.auto-part-list li:last-child{border-bottom:0}
+.ap-cat{color:var(--muted);font-size:11.5px;display:block}
+.ap-name{color:var(--text);font-weight:600}
+.ap-right{display:flex;align-items:center;gap:10px}
+.ap-price{color:var(--gold);font-weight:700;white-space:nowrap}
+.ap-link{
+  padding:5px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.08);color:var(--mint);font-size:12px;font-weight:700;
+  text-decoration:none;white-space:nowrap;backdrop-filter:blur(8px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);transition:.15s;
+}
+.ap-link:hover{background:rgba(255,59,78,.28);border-color:rgba(255,140,152,.55);color:#fff}
+
+/* Builds */
+.build-card .total{font-size:22px;color:var(--gold);font-weight:900;margin:10px 0 2px}
+.build-card .total-used{font-size:13px;color:var(--mint);font-weight:600;margin-bottom:10px}
+.build-card ul{padding-left:18px;color:#ead7da;margin:8px 0;font-size:13.5px}
+
+/* AI Assistant Chat — Glass */
+.ai-box{
+  background:linear-gradient(160deg,rgba(44,14,22,.56),rgba(14,6,9,.64));
+  backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%);
+  border:1px solid rgba(255,255,255,.2);
+  border-radius:22px;overflow:hidden;display:flex;flex-direction:column;height:540px;
+  box-shadow:var(--shadow);
+}
+.ai-messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:84%;padding:11px 14px;border-radius:16px;font-size:14px;line-height:1.48;backdrop-filter:blur(10px)}
+.msg.bot{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);color:var(--text);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.user{background:linear-gradient(135deg,rgba(255,59,78,.85),rgba(196,18,42,.78));border:1px solid rgba(255,170,180,.45);color:#fff;font-weight:600;align-self:flex-end;border-bottom-right-radius:4px}
+.msg.voice{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.voice-btn{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:var(--green);color:#fff;font-size:12px;cursor:pointer}
+.voice-wave{display:flex;align-items:center;gap:2px;height:24px}
+.voice-wave i{width:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.voice-wave i.on{background:var(--mint)}
+.voice-time{font-size:12px;color:var(--muted)}
+.ai-chips{display:flex;gap:7px;flex-wrap:wrap;padding:0 16px 10px}
+.ai-chip{
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:var(--mint);
+  padding:6px 12px;border-radius:99px;font-size:12px;cursor:pointer;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);transition:.15s;
+}
+.ai-chip:hover{background:rgba(255,59,78,.24);border-color:rgba(255,140,152,.55);color:#fff}
+.ai-input-row{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:rgba(12,5,8,.45)}
+
+.footer{border-top:1px solid var(--line);margin-top:42px;padding-top:16px;color:var(--muted);font-size:12.5px}
+
+@media(max-width:960px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:780px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .mobile-top{display:flex}
+  main{margin-left:0;padding:74px 16px 60px}
+  .diy-grid,.budget-inputs-2,.compare-selects,.totals-panel{grid-template-columns:1fr}
+  .hero{padding:24px}
+  .hero:after{display:none}
+}
+@media(max-width:520px){
+  .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="snow" id="snow"></div>
+
+<!-- Mobile header -->
+<div class="mobile-top">
+  <button class="menu-btn" id="openMenu">☰ Меню</button>
+  <div style="font-weight:900;font-size:17px">🌊 Tide <span style="color:var(--green)">Helper</span></div>
+  <button class="menu-btn" data-go="ai" style="color:var(--gold)">🤖 ИИ</button>
+</div>
+<div class="overlay" id="overlay"></div>
+
+<!-- Left Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="logo"><div>🌊 Tide <span>Helper</span></div><small>НОВОГОДНИЙ ГИД 2026</small></div>
+  <nav class="side-nav" id="sideNav">
+    <button class="active" data-tab="home">🏠 Главная</button>
+    <button data-tab="parts">📦 Каталог</button>
+    <button data-tab="budget">💰 Подбор по бюджету</button>
+    <button data-tab="builds">🖥 Готовые сборки</button>
+    <button data-tab="diy">🛠 Собрать самому</button>
+    <button data-tab="mine">⭐ Мои сборки</button>
+    <button data-tab="compare">⚖️ Сравнение</button>
+    <button data-tab="ai">🤖 ИИ-помощник <span class="ai-pill">AI</span></button>
+  </nav>
+  <div class="side-foot">
+    <label for="globalMarket">Площадка для кнопок «Проверить цену»:</label>
+    <select id="globalMarket">
+      <option value="dns">DNS (новое)</option>
+      <option value="ozon">Ozon (новое)</option>
+      <option value="wb">Wildberries (новое)</option>
+      <option value="ym">Яндекс Маркет (новое)</option>
+      <option value="citilink">Ситилинк (новое)</option>
+      <option value="avito">Авито (Б/У)</option>
+    </select>
+    <div style="margin-top:8px;opacity:.8">Все цены ориентировочные (декабрь 2026).</div>
+  </div>
+</aside>
+
+<main>
+<!-- HOME -->
+<section id="home" class="section active">
+  <div class="hero">
+    <div class="eyebrow">❄ Новогодний гид по железу · декабрь 2026 ❄</div>
+    <h1>Собери ПК своей мечты</h1>
+    <p>Актуальные цены на видеокарты RTX 50-й серии и оперативную память DDR4/DDR5, автоподбор по бюджету до 1 ₽, сравнение площадок и встроенный ИИ-помощник.</p>
+    <div class="actions">
+      <button class="btn primary" data-go="budget">Подобрать по бюджету →</button>
+      <button class="btn gold-btn" data-go="ai">🤖 Спросить ИИ-помощника</button>
+      <button class="btn secondary" data-go="parts">Открыть каталог</button>
+    </div>
+  </div>
+  <div class="section-head"><div><h2>Из чего состоит компьютер</h2><p>Короткая шпаргалка для новичков и переход в нужную категорию каталога.</p></div></div>
+  <div class="grid">
+    <div class="card"><div><div class="part-icon">🧠</div><h3>Процессор (CPU)</h3><p>Отвечает за расчёты, логику игр и многозадачность. Важно совпадать по сокету с материнской платой.</p></div><span class="tag">AM4 · AM5 · LGA1700</span></div>
+    <div class="card"><div><div class="part-icon">🎮</div><h3>Видеокарта (GPU)</h3><p>Главный компонент для игр, 3D и нейросетей. В каталоге есть вся линейка RTX 50 и RX 9000.</p></div><span class="tag">Full HD · 2K · 4K</span></div>
+    <div class="card"><div><div class="part-icon">⚡</div><h3>Оперативная память</h3><p>В 2026 году из-за дефицита DRAM цены на DDR5 и DDR4 выросли. Для игр берите минимум 16–32 ГБ.</p></div><span class="tag">DDR4 · DDR5</span></div>
+    <div class="card"><div><div class="part-icon">💾</div><h3>SSD-накопитель</h3><p>Отвечает за скорость загрузки Windows, игр и программ. Лучше брать NVMe M.2.</p></div><span class="tag">NVMe PCIe 4.0</span></div>
+    <div class="card"><div><div class="part-icon">🔌</div><h3>Материнская плата</h3><p>Связывает все детали. Выбирай под сокет процессора и тип памяти (DDR4 или DDR5).</p></div><span class="tag">Платформа</span></div>
+    <div class="card"><div><div class="part-icon">🔋</div><h3>Блок питания</h3><p>Основа безопасности ПК. Бери с сертификатом 80+ Bronze/Gold и запасом по ваттам.</p></div><span class="tag">450–1200 Вт</span></div>
+  </div>
+</section>
+
+<!-- CATALOG -->
+<section id="parts" class="section">
+  <div class="section-head">
+    <div>
+      <h2>Полный каталог комплектующих</h2>
+      <p>Все категории: процессоры, видеокарты (включая всю серию RTX 50), ОЗУ с реальными ценами декабря 2026, SSD, платы, БП, корпуса и охлаждение.</p>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="search-wrap">
+      <input id="partSearch" placeholder="Поиск: RTX 5060, DDR5, Ryzen, B650, БП…" autocomplete="off">
+      <div id="searchSuggestions" class="suggestions"></div>
+    </div>
+    <select id="category">
+      <option value="all">Все категории</option>
+      <option>Процессор</option>
+      <option>Видеокарта</option>
+      <option>Оперативная память</option>
+      <option>SSD</option>
+      <option>Материнская плата</option>
+      <option>Блок питания</option>
+      <option>Корпус</option>
+      <option>Охлаждение</option>
+    </select>
+    <select id="catalogMarket">
+      <option value="dns">Цены: DNS (новое)</option>
+      <option value="ozon">Цены: Ozon (−8%)</option>
+      <option value="wb">Цены: Wildberries (−10%)</option>
+      <option value="ym">Цены: Яндекс Маркет (−5%)</option>
+      <option value="citilink">Цены: Ситилинк (+2%)</option>
+      <option value="avito">Цены: Авито (Б/У)</option>
+    </select>
+  </div>
+  <div class="grid" id="partsGrid"></div>
+</section>
+
+<!-- BUDGET AUTO-BUILDER -->
+<section id="budget" class="section">
+  <div class="section-head">
+    <div>
+      <h2>Автоподбор комплектующих по бюджету</h2>
+      <p>Укажи сумму с точностью до 1 ₽ — сайт сам соберёт совместимый ПК и даст ссылку «Проверить цену» под каждой деталью.</p>
+    </div>
+  </div>
+  <div class="budget-panel">
+    <div class="budget-inputs-2">
+      <label>Минимальный бюджет (₽)
+        <input type="number" id="budgetMin" min="0" max="3000000" step="1" value="0">
+      </label>
+      <label>Максимальный бюджет (₽)
+        <input type="number" id="budgetMax" min="0" max="3000000" step="1" value="150000">
+      </label>
+    </div>
+    <div class="budget-inputs-2">
+      <label>Состояние железа
+        <select id="budgetCondition">
+          <option value="new">Новое (DNS / Ozon / маркетплейсы)</option>
+          <option value="used">Б/У (Авито)</option>
+        </select>
+      </label>
+      <label id="marketWrap">Площадка (оценка от цены DNS)
+        <select id="budgetMarket">
+          <option value="dns">DNS (база розницы)</option>
+          <option value="ozon">Ozon (обычно −8%)</option>
+          <option value="wb">Wildberries (обычно −10%)</option>
+          <option value="ym">Яндекс Маркет (обычно −5%)</option>
+          <option value="citilink">Ситилинк (обычно +2%)</option>
+        </select>
+      </label>
+    </div>
+    <div class="budget-quick">
+      <button type="button" class="budget-chip" data-min="0" data-max="70000">до 70 000 ₽</button>
+      <button type="button" class="budget-chip" data-min="70000" data-max="120000">70 000 – 120 000 ₽</button>
+      <button type="button" class="budget-chip" data-min="120000" data-max="200000">120 000 – 200 000 ₽</button>
+      <button type="button" class="budget-chip" data-min="200000" data-max="350000">200 000 – 350 000 ₽</button>
+      <button type="button" class="budget-chip" data-min="350000" data-max="1500000">350 000+ ₽</button>
+    </div>
+  </div>
+  <div id="budgetStatus" class="budget-status"></div>
+  <div id="budgetResults"></div>
+</section>
+
+<!-- BUILDS -->
+<section id="builds" class="section">
+  <div class="section-head"><div><h2>Готовые сценарии сборок (30 шт.)</h2><p>Пересчитано с учётом высоких цен на ОЗУ (DDR4/DDR5) и актуальной линейки видеокарт в декабре 2026.</p></div></div>
+  <div class="grid" id="buildsGrid"></div>
+
+  <div class="section-head" style="margin-top:34px">
+    <div>
+      <h2>📊 Счётчик FPS по сборкам</h2>
+      <p>Выбери готовую сборку, разрешение и игру (CS2, Dota 2, Valorant, Cyberpunk 2077, GTA V, Fortnite, Warzone) — увидишь примерный FPS и плавность.</p>
+    </div>
+  </div>
+  <div class="card" id="fpsCalcCard">
+    <div class="diy-grid">
+      <label>Готовая сборка
+        <select id="fpsBuildSelect"></select>
+      </label>
+      <label>Разрешение экрана
+        <select id="fpsResSelect">
+          <option value="1080">Full HD (1080p)</option>
+          <option value="1440">Quad HD (1440p / 2K)</option>
+          <option value="2160">Ultra HD (4K)</option>
+        </select>
+      </label>
+    </div>
+    <div id="fpsBarsWrap" style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:8px"></div>
+    <div class="note" id="fpsCalcNote">Ориентировочные значения FPS для средних/высоких настроек (без агрессивного апскейла, если не указано иное).</div>
+  </div>
+</section>
+
+<!-- DIY -->
+<section id="diy" class="section">
+  <div class="section-head"><div><h2>Собрать компьютер самому</h2><p>Полный выбор всех комплектующих. Калькулятор сразу проверяет сокет, тип памяти и мощность БП.</p></div></div>
+  <div class="card">
+    <div class="diy-grid">
+      <label>Процессор<select id="diyCpu"></select></label>
+      <label>Видеокарта<select id="diyGpu"></select></label>
+      <label>Материнская плата<select id="diyBoard"></select></label>
+      <label>Оперативная память<select id="diyRam"></select></label>
+      <label>Накопитель<select id="diyStorage"></select></label>
+      <label>Блок питания<select id="diyPsu"></select></label>
+      <label>Корпус<select id="diyCase"></select></label>
+      <label>Охлаждение<select id="diyCooler"></select></label>
+    </div>
+    <div class="totals-panel">
+      <div class="total-box new"><span>Стоимость (Новое · DNS)</span><b id="diyTotalNew">—</b></div>
+      <div class="total-box used"><span>Стоимость (Б/У · Авито)</span><b id="diyTotalUsed">—</b></div>
+    </div>
+    <div id="diyChecks" class="note"></div>
+  </div>
+</section>
+
+<section id="mine" class="section">
+  <div class="section-head"><div><h2>⭐ Мои сборки</h2><p>Собери свой ПК, сохрани и проверь FPS.</p></div></div>
+  <div class="card">
+    <div class="diy-grid" id="myGrid"><label>Название<input id="myName" maxlength="40" placeholder="Мой игровой ПК"></label></div>
+    <div id="myChecks" class="note"></div>
+    <button class="btn primary" id="mySave" style="margin-top:12px">💾 Сохранить сборку</button>
+  </div>
+  <div class="grid" id="myList" style="margin-top:16px"></div>
+</section>
+
+<!-- COMPARE -->
+<section id="compare" class="section">
+  <div class="section-head"><div><h2>Сравнение комплектующих</h2><p>Сравни характеристики и цены двух видеокарт или процессоров.</p></div></div>
+  <div class="compare-selects">
+    <div><label for="typeSelect">Тип</label><select id="typeSelect"><option value="gpu">Видеокарты</option><option value="cpu">Процессоры</option></select></div>
+    <div><label for="compareA">Модель 1</label><select id="compareA"></select></div>
+    <div><label for="compareB">Модель 2</label><select id="compareB"></select></div>
+  </div>
+  <div class="compare-wrap"><table class="compare-table"><thead><tr><th>Характеристика</th><th id="nameA">—</th><th id="nameB">—</th></tr></thead><tbody id="compareBody"></tbody></table></div>
+</section>
+
+<!-- AI ASSISTANT -->
+<section id="ai" class="section">
+  <div class="section-head">
+    <div>
+      <h2>🤖 ИИ-помощник Tide Helper</h2>
+      <p>Напиши, для каких задач нужен ПК и какой у тебя бюджет — помощник подскажет, что собрать, на чём сэкономить (особенно в условиях дорогих DDR5/DDR4) и какую площадку выбрать.</p>
+    </div>
+  </div>
+  <div class="ai-box">
+    <div class="ai-messages" id="aiMessages">
+      <div class="msg bot">Привет! 🎄 Я ИИ-помощник <b>Tide Helper</b>. Расскажи:<br>1) Для каких целей нужен ПК (игры, учёба, монтаж, стриминг, нейросети)?<br>2) Какой у тебя бюджет в рублях?<br>3) Рассматриваешь ли Б/У с Авито или только новое?</div>
+    </div>
+    <div class="ai-chips">
+      <button type="button" class="ai-chip" data-q="Посоветуй ПК для игр в Full HD до 100 000 рублей">Игры Full HD до 100к</button>
+      <button type="button" class="ai-chip" data-q="Что лучше для игр в 2K: RTX 5060 Ti 16GB или RTX 5070?">RTX 5060 Ti vs 5070</button>
+      <button type="button" class="ai-chip" data-q="Какую оперативную память выбрать сейчас: DDR4 или DDR5?">DDR4 или DDR5 в 2026?</button>
+      <button type="button" class="ai-chip" data-q="Нужен ПК для учёбы и работы без видеокарты">ПК для учёбы</button>
+      <button type="button" class="ai-chip" data-q="Какой ПК собрать для монтажа видео и стримов?">Монтаж и стримы</button>
+      <button type="button" class="ai-chip" data-q="Где выгоднее покупать комплектующие: DNS, Ozon или Авито?">Где дешевле покупать?</button>
+    </div>
+    <div class="ai-input-row">
+      <input id="aiInput" placeholder="Напиши вопрос: например, «ПК для игр и учёбы до 120 000»…">
+      <button class="btn primary" id="aiSend">Спросить</button>
+    </div>
+  </div>
+</section>
+
+<div class="footer">🌊 Tide Helper · Декабрь 2026. Цены приведены как ориентиры (с учётом актуального подорожания ОЗУ и видеокарт RTX 50) и не являются публичной офертой. Цены маркетплейсов рассчитаны от цены DNS. FPS — приблизительная оценка сайта. ИИ может ошибаться.</div>
+</main>
+
+<script>
+const fmt = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+
+const markets = {
+  dns:      { name:'DNS',           mult:1.00, url: q => 'https://www.dns-shop.ru/search/?q=' + encodeURIComponent(q) },
+  ozon:     { name:'Ozon',          mult:0.92, url: q => 'https://www.ozon.ru/search/?text=' + encodeURIComponent(q) },
+  wb:       { name:'Wildberries',   mult:0.90, url: q => 'https://www.wildberries.ru/catalog/0/search.aspx?search=' + encodeURIComponent(q) },
+  ym:       { name:'Яндекс Маркет', mult:0.95, url: q => 'https://market.yandex.ru/search?text=' + encodeURIComponent(q) },
+  citilink: { name:'Ситилинк',      mult:1.02, url: q => 'https://www.citilink.ru/search/?text=' + encodeURIComponent(q) },
+  avito:    { name:'Авито (Б/У)',   mult:1.00, url: q => 'https://www.avito.ru/all?q=' + encodeURIComponent(q) }
+};
+
+function getPrice(part, marketKey){
+  if(marketKey === 'avito') return Math.round(part.used);
+  return Math.round(part.price * (markets[marketKey]?.mult ?? 1));
+}
+function getMarketUrl(name, marketKey){
+  return (markets[marketKey] || markets.dns).url(name);
+}
+
+// ПОЛНЫЙ КАТАЛОГ ВСЕХ КОМПЛЕКТУЮЩИХ
+const parts = [
+  // Процессоры
+  {cat:'Процессор',name:'Intel Core i3-12100F',price:8499,used:5500,socket:'LGA1700',use:'Начальный игровой ПК',spec:'4C/8T · LGA1700',desc:'Бюджетный старт для недорогих игровых сборок.'},
+  {cat:'Процессор',name:'AMD Ryzen 5 5600',price:11999,used:7500,socket:'AM4',use:'Игры и бюджетные ПК',spec:'6C/12T · AM4 · DDR4',desc:'Народный хит под доступную DDR4-платформу.'},
+  {cat:'Процессор',name:'AMD Ryzen 5 5600G',price:13499,used:8200,socket:'AM4',use:'Офис · без видеокарты',spec:'6C/12T · AM4 · iGPU',desc:'Идеален для учёбы и работы без дискретной видеокарты.'},
+  {cat:'Процессор',name:'Intel Core i5-12400F',price:13499,used:8900,socket:'LGA1700',use:'Бюджетные игры',spec:'6C/12T · LGA1700',desc:'Отличный баланс для Full HD и DDR4.'},
+  {cat:'Процессор',name:'AMD Ryzen 5 7500F',price:17999,used:13000,socket:'AM5',use:'Игровые сборки AM5',spec:'6C/12T · AM5 · DDR5',desc:'Выгодный вход на платформу AM5 (без встроенной графики).'},
+  {cat:'Процессор',name:'Intel Core i5-13400F',price:19999,used:13500,socket:'LGA1700',use:'Игры и многозадачность',spec:'10C (6P+4E) · LGA1700',desc:'Хорош для игр и фоновых задач.'},
+  {cat:'Процессор',name:'AMD Ryzen 5 7600',price:21999,used:15500,socket:'AM5',use:'Игры и универсальный ПК',spec:'6C/12T · AM5 · iGPU',desc:'Энергоэффективный AM5 с базовой графикой.'},
+  {cat:'Процессор',name:'AMD Ryzen 7 5700X3D',price:24999,used:17000,socket:'AM4',use:'Игры · апгрейд AM4',spec:'8C/16T · 3D V-Cache',desc:'Спасение для тех, кто не хочет переплачивать за DDR5.'},
+  {cat:'Процессор',name:'AMD Ryzen 7 7700',price:28499,used:20000,socket:'AM5',use:'Игры и работа',spec:'8C/16T · AM5',desc:'Универсальный восьмиядерник.'},
+  {cat:'Процессор',name:'Intel Core i5-14600KF',price:29999,used:21000,socket:'LGA1700',use:'Игры и рабочие задачи',spec:'14C (6P+8E) · LGA1700',desc:'Высокая производительность в играх и монтаже.'},
+  {cat:'Процессор',name:'AMD Ryzen 7 5800X3D',price:35999,used:25000,socket:'AM4',use:'Максимум для AM4',spec:'8C/16T · 3D V-Cache',desc:'Легендарный игровой CPU для AM4.'},
+  {cat:'Процессор',name:'AMD Ryzen 9 7900',price:38999,used:27500,socket:'AM5',use:'Работа и рендер',spec:'12C/24T · AM5',desc:'Много ядер при умеренном нагреве.'},
+  {cat:'Процессор',name:'Intel Core i7-14700K',price:43999,used:31500,socket:'LGA1700',use:'Игры, монтаж, стриминг',spec:'20C (8P+12E) · LGA1700',desc:'Мощный гибридный процессор для тяжёлых задач.'},
+  {cat:'Процессор',name:'AMD Ryzen 7 7800X3D',price:47999,used:34500,socket:'AM5',use:'Игры с высоким FPS',spec:'8C/16T · 3D V-Cache',desc:'Один из лучших игровых процессоров.'},
+  {cat:'Процессор',name:'AMD Ryzen 9 7950X',price:58999,used:42000,socket:'AM5',use:'Рабочие станции',spec:'16C/32T · AM5',desc:'Для тяжёлого 3D, компиляции и рендера.'},
+  {cat:'Процессор',name:'Intel Core i9-14900K',price:59999,used:43000,socket:'LGA1700',use:'Флагман LGA1700',spec:'24C (8P+16E) · LGA1700',desc:'Требует мощной СЖО 360 мм.'},
+  {cat:'Процессор',name:'AMD Ryzen 7 9800X3D',price:64999,used:49000,socket:'AM5',use:'Топовый гейминг',spec:'8C/16T · Zen 5 · 3D V-Cache',desc:'Король игровых сборок 2026 года.'},
+
+  // Видеокарты
+  {cat:'Видеокарта',name:'GeForce GTX 1650',price:16999,used:8200,tdp:75,use:'Базовые игры',spec:'4 ГБ GDDR6',desc:'Для старых игр и офиса с двумя мониторами.'},
+  {cat:'Видеокарта',name:'GeForce GTX 1660 Super',price:22999,used:11500,tdp:125,use:'Бюджетный 1080p',spec:'6 ГБ GDDR6',desc:'Популярная бюджетная карта на вторичном рынке.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2050',price:19999,used:12500,tdp:70,use:'Базовый 1080p / DLSS',spec:'4 ГБ GDDR6 · 64-bit',desc:'Младшая карта линейки RTX 20.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2060',price:24499,used:14800,tdp:160,use:'1080p с DLSS',spec:'6–12 ГБ GDDR6 · 192-bit',desc:'Классический вход в трассировку лучей и DLSS.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2060 Super',price:26999,used:16500,tdp:175,use:'1080p с DLSS',spec:'8 ГБ GDDR6 · 256-bit',desc:'Доступный вход в DLSS на б/у рынке.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2070',price:30999,used:18500,tdp:175,use:'1080p / 1440p',spec:'8 ГБ GDDR6 · 256-bit',desc:'Уверенный средний класс поколения Turing.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2070 Super',price:34999,used:21500,tdp:215,use:'1440p с DLSS',spec:'8 ГБ GDDR6 · 256-bit',desc:'По уровню близка к RTX 3060 Ti на вторичном рынке.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2080',price:37999,used:23500,tdp:215,use:'1440p гейминг',spec:'8 ГБ GDDR6 · 256-bit',desc:'Бывший предтоповый вариант Turing.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2080 Super',price:41999,used:26500,tdp:250,use:'1440p / 4K лайт',spec:'8 ГБ GDDR6 · 256-bit',desc:'Ускоренная RTX 2080 с высокой пропускной способностью.'},
+  {cat:'Видеокарта',name:'GeForce RTX 2080 Ti',price:49999,used:32500,tdp:250,use:'1440p / ИИ · 11 ГБ VRAM',spec:'11 ГБ GDDR6 · 352-bit',desc:'Флагман RTX 20 с 11 ГБ памяти.'},
+  {cat:'Видеокарта',name:'GeForce RTX 3050',price:23499,used:14500,tdp:130,use:'Игры 1080p',spec:'6–8 ГБ GDDR6',desc:'Начальная карта с поддержкой DLSS.'},
+  {cat:'Видеокарта',name:'GeForce RTX 3060 12GB',price:34999,used:22500,tdp:170,use:'1080p / работа',spec:'12 ГБ GDDR6',desc:'Хороший запас видеопамяти 12 ГБ.'},
+  {cat:'Видеокарта',name:'GeForce RTX 3060 Ti',price:42999,used:25500,tdp:200,use:'1080p / 1440p',spec:'8 ГБ GDDR6',desc:'Сильный вариант с Авито.'},
+  {cat:'Видеокарта',name:'GeForce RTX 3070',price:49999,used:29500,tdp:220,use:'Игры 1440p',spec:'8 ГБ GDDR6',desc:'Выгодная б/у карта для 2K-монитора.'},
+  {cat:'Видеокарта',name:'GeForce RTX 4060',price:44999,used:32000,tdp:115,use:'Игры 1080p',spec:'8 ГБ GDDR6 · DLSS 3',desc:'Холодная карта с генерацией кадров.'},
+  {cat:'Видеокарта',name:'GeForce RTX 4060 Ti 8GB',price:58999,used:42000,tdp:160,use:'1080p Ultra',spec:'8 ГБ GDDR6 · DLSS 3',desc:'Ускоренная версия RTX 4060.'},
+  {cat:'Видеокарта',name:'GeForce RTX 4060 Ti 16GB',price:72999,used:52000,tdp:165,use:'1440p / ИИ',spec:'16 ГБ GDDR6 · DLSS 3',desc:'16 ГБ VRAM для нейросетей и игр.'},
+  {cat:'Видеокарта',name:'GeForce RTX 4070',price:79999,used:58000,tdp:200,use:'Игры 1440p',spec:'12 ГБ GDDR6X · DLSS 3',desc:'Сбалансированная карта для 2K.'},
+  {cat:'Видеокарта',name:'GeForce RTX 4070 Super',price:94999,used:69000,tdp:220,use:'1440p с RT',spec:'12 ГБ GDDR6X · DLSS 3',desc:'Мощная карта среднего-высокого класса.'},
+  {cat:'Видеокарта',name:'GeForce RTX 4070 Ti Super',price:129999,used:95000,tdp:285,use:'1440p / 4K',spec:'16 ГБ GDDR6X',desc:'Отличный запас памяти и скорости.'},
+  {cat:'Видеокарта',name:'GeForce RTX 4080 Super',price:159999,used:118000,tdp:320,use:'4K гейминг',spec:'16 ГБ GDDR6X',desc:'Флагман прошлого поколения для 4K.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5050',price:52990,used:41000,tdp:130,use:'Бюджетный Full HD',spec:'8 ГБ GDDR6 · PCIe 5.0 · DLSS 4',desc:'Младшая карта линейки RTX 50.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5060',price:69990,used:54000,tdp:145,use:'Игры в 1080p',spec:'8 ГБ GDDR7 · 128-bit · DLSS 4',desc:'Массовая новинка RTX 50 для Full HD.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5060 Ti 8GB',price:94990,used:74000,tdp:180,use:'1080p / 1440p',spec:'8 ГБ GDDR7 · 128-bit · DLSS 4',desc:'Высокий FPS в Full HD с DLSS 4.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5060 Ti 16GB',price:116990,used:92000,tdp:180,use:'1440p и нейросети',spec:'16 ГБ GDDR7 · 128-bit · DLSS 4',desc:'Оптимум 2K и локального ИИ с 16 ГБ VRAM.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5070',price:134990,used:106000,tdp:250,use:'Игры в 1440p',spec:'12 ГБ GDDR7 · 192-bit · DLSS 4',desc:'Мощная карта для 2K Ultra с трассировкой.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5070 Ti',price:209990,used:168000,tdp:300,use:'1440p Ultra / 4K',spec:'16 ГБ GDDR7 · 256-bit · DLSS 4',desc:'Высокий класс для 2K/4K без компромиссов.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5080',price:239990,used:192000,tdp:360,use:'Высокий FPS в 4K',spec:'16 ГБ GDDR7 · 256-bit · DLSS 4',desc:'Предтоповый флагман RTX 50.'},
+  {cat:'Видеокарта',name:'GeForce RTX 5090',price:859990,used:690000,tdp:575,use:'4K · ИИ и студии',spec:'32 ГБ GDDR7 · 512-bit · DLSS 4',desc:'Абсолютный максимум производительности.'},
+  {cat:'Видеокарта',name:'Radeon RX 6600',price:26999,used:16000,tdp:132,use:'Игры 1080p',spec:'8 ГБ GDDR6',desc:'Экономичный вариант для Full HD.'},
+  {cat:'Видеокарта',name:'Radeon RX 6650 XT',price:31999,used:19500,tdp:176,use:'Игры 1080p',spec:'8 ГБ GDDR6',desc:'Ускоренная RX 6600.'},
+  {cat:'Видеокарта',name:'Radeon RX 6700 XT',price:42999,used:26500,tdp:230,use:'Игры 1440p',spec:'12 ГБ GDDR6',desc:'12 ГБ видеопамяти по отличной цене б/у.'},
+  {cat:'Видеокарта',name:'Radeon RX 7600',price:36999,used:24500,tdp:165,use:'Игры 1080p',spec:'8 ГБ GDDR6',desc:'Хороший бюджетный вариант для Full HD.'},
+  {cat:'Видеокарта',name:'Radeon RX 7600 XT',price:46999,used:32000,tdp:190,use:'1080p / 1440p',spec:'16 ГБ GDDR6',desc:'Версия с 16 ГБ видеопамяти.'},
+  {cat:'Видеокарта',name:'Radeon RX 7700 XT',price:62999,used:44000,tdp:245,use:'Игры 1440p',spec:'12 ГБ GDDR6',desc:'Сильный средний класс AMD.'},
+  {cat:'Видеокарта',name:'Radeon RX 7800 XT',price:76999,used:54000,tdp:263,use:'Игры 1440p',spec:'16 ГБ GDDR6',desc:'Высокая растровая скорость и 16 ГБ.'},
+  {cat:'Видеокарта',name:'Radeon RX 9060 XT 16GB',price:94990,used:74000,tdp:160,use:'1440p с 16 ГБ VRAM',spec:'16 ГБ GDDR6 · PCIe 5.0',desc:'Выгодный конкурент RTX 5060 Ti 16GB.'},
+  {cat:'Видеокарта',name:'Radeon RX 9070 XT',price:157350,used:124000,tdp:304,use:'1440p Ultra / 4K',spec:'16 ГБ GDDR6 · PCIe 5.0',desc:'Близка к RTX 5070 Ti по скорости, но дешевле.'},
+
+  // Оперативная память
+  {cat:'Оперативная память',name:'ADATA XPG Gammix D35 DDR4 16GB (2×8)',price:18990,used:12500,ramType:'DDR4',use:'Бюджетный игровой ПК',spec:'16 ГБ DDR4 · 3200 МГц',desc:'Подорожала в 2026 из-за дефицита чипов DDR4.'},
+  {cat:'Оперативная память',name:'Kingston Fury Beast DDR4 32GB (2×16)',price:36990,used:24000,ramType:'DDR4',use:'Комфорт для игр и работы',spec:'32 ГБ DDR4 · 3200 МГц',desc:'Оптимальный объём для сборок на AM4 и LGA1700 (DDR4).'},
+  {cat:'Оперативная память',name:'Crucial DDR5 16GB (2×8)',price:33990,used:22000,ramType:'DDR5',use:'Базовый старт AM5',spec:'16 ГБ DDR5 · 5600 МГц',desc:'Минимальный вход в DDR5 при текущих ценах 2026 года.'},
+  {cat:'Оперативная память',name:'Kingston Fury Beast DDR5 32GB (2×16)',price:64990,used:44000,ramType:'DDR5',use:'Современный игровой ПК',spec:'32 ГБ DDR5 · 6000 МГц · CL36',desc:'Актуальный объём для DDR5-сборок.'},
+  {cat:'Оперативная память',name:'ADATA XPG Lancer Blade DDR5 32GB (2×16)',price:69990,used:47000,ramType:'DDR5',use:'Игры с низкими таймингами',spec:'32 ГБ DDR5 · 6000 МГц · CL30',desc:'Быстрый комплект с таймингами CL30 для Ryzen 7000/9000.'},
+  {cat:'Оперативная память',name:'Kingston Fury Beast DDR5 64GB (2×32)',price:128990,used:89000,ramType:'DDR5',use:'Монтаж, 3D и нейросети',spec:'64 ГБ DDR5 · 6000 МГц',desc:'Для рабочих станций и тяжёлого ИИ.'},
+
+  // SSD
+  {cat:'SSD',name:'Kingston A400 SATA 500GB',price:4499,used:2400,use:'Офис / под систему',spec:'SATA III · 500 ГБ',desc:'Базовый SSD для недорогих сборок.'},
+  {cat:'SSD',name:'Kingston NV2 NVMe 500GB',price:5299,used:3000,use:'Система и пара игр',spec:'NVMe PCIe 4.0 · 500 ГБ',desc:'Доступный M.2 накопитель.'},
+  {cat:'SSD',name:'WD Black SN850X 1TB',price:12499,used:7800,use:'Игры и проекты',spec:'NVMe PCIe 4.0 · 1 ТБ',desc:'Быстрый флагманский NVMe.'},
+  {cat:'SSD',name:'Samsung 990 Pro 2TB',price:24999,used:16500,use:'Тяжёлый монтаж и библиотека игр',spec:'NVMe PCIe 4.0 · 2 ТБ',desc:'Один из самых быстрых накопителей на рынке.'},
+  {cat:'SSD',name:'WD Black SN850X 4TB',price:46999,used:31000,use:'Рабочая станция',spec:'NVMe PCIe 4.0 · 4 ТБ',desc:'Огромный объём для 4K-видео и проектов.'},
+
+  // Материнские платы
+  {cat:'Материнская плата',name:'MSI A520M-A Pro',price:7499,used:4200,socket:'AM4',ramType:'DDR4',use:'Бюджетный AM4',spec:'AM4 · DDR4 · mATX',desc:'Простая плата под Ryzen 5 5600 / 5600G.'},
+  {cat:'Материнская плата',name:'ASRock B450M Pro4',price:9499,used:5200,socket:'AM4',ramType:'DDR4',use:'Игровой AM4',spec:'AM4 · DDR4 · mATX',desc:'Проверенная бюджетная база.'},
+  {cat:'Материнская плата',name:'MSI B550-A Pro',price:12999,used:7800,socket:'AM4',ramType:'DDR4',use:'Средний AM4',spec:'AM4 · DDR4 · ATX',desc:'Хорошее питание VRM для 5700X3D/5800X3D.'},
+  {cat:'Материнская плата',name:'Gigabyte A620M Gaming X',price:11999,used:7800,socket:'AM5',ramType:'DDR5',use:'Бюджетный AM5',spec:'AM5 · DDR5 · mATX',desc:'Недорогой вход в платформу AM5.'},
+  {cat:'Материнская плата',name:'MSI B650 Tomahawk WiFi',price:26999,used:18500,socket:'AM5',ramType:'DDR5',use:'Оптимум AM5',spec:'AM5 · DDR5 · Wi-Fi',desc:'Надёжная плата с запасом под апгрейд.'},
+  {cat:'Материнская плата',name:'ASUS TUF Gaming X670E-Plus',price:34999,used:24000,socket:'AM5',ramType:'DDR5',use:'Топовый AM5',spec:'AM5 · DDR5 · PCIe 5.0',desc:'Для Ryzen 9 и RTX 5090.'},
+  {cat:'Материнская плата',name:'MSI Pro H610M-E DDR4',price:8499,used:5200,socket:'LGA1700',ramType:'DDR4',use:'Бюджет LGA1700',spec:'LGA1700 · DDR4 · mATX',desc:'Для i3-12100F и i5-12400F.'},
+  {cat:'Материнская плата',name:'Gigabyte B760M DS3H DDR4',price:14999,used:9500,socket:'LGA1700',ramType:'DDR4',use:'Игры на DDR4',spec:'LGA1700 · DDR4 · mATX',desc:'Позволяет сэкономить на ОЗУ с процессором Intel.'},
+  {cat:'Материнская плата',name:'MSI B760 Gaming Plus WiFi',price:18999,used:12500,socket:'LGA1700',ramType:'DDR5',use:'Средний Intel DDR5',spec:'LGA1700 · DDR5 · ATX',desc:'Хороший VRM под i5-14600KF.'},
+  {cat:'Материнская плата',name:'Gigabyte Z790 Aorus Elite',price:29999,used:20500,socket:'LGA1700',ramType:'DDR5',use:'Топовый Intel',spec:'LGA1700 · DDR5 · ATX',desc:'Для i7-14700K и i9-14900K.'},
+
+  // Блоки питания
+  {cat:'Блок питания',name:'DeepCool PF450 450W',price:4599,used:2400,watts:450,use:'Офис / без GPU',spec:'450 Вт · 80+ Standard',desc:'Для сборок со встроенной графикой.'},
+  {cat:'Блок питания',name:'be quiet! System Power 10 550W',price:5999,used:3200,watts:550,use:'Бюджетный игровой ПК',spec:'550 Вт · 80+ Bronze',desc:'Тихий и надёжный базовый БП.'},
+  {cat:'Блок питания',name:'DeepCool PK650D 650W',price:8299,used:4800,watts:650,use:'RTX 5050 / 5060',spec:'650 Вт · 80+ Bronze',desc:'Хороший запас для Full HD сборок.'},
+  {cat:'Блок питания',name:'be quiet! Pure Power 12 M 750W',price:14999,used:9800,watts:750,use:'RTX 5060 Ti / 5070',spec:'750 Вт · 80+ Gold · ATX 3.0',desc:'Современный разъём 12VHPWR.'},
+  {cat:'Блок питания',name:'Seasonic Focus GX-850 850W',price:18999,used:12500,watts:850,use:'RTX 5070 Ti / 5080',spec:'850 Вт · 80+ Gold',desc:'Высокий запас надёжности.'},
+  {cat:'Блок питания',name:'be quiet! Dark Power 13 1000W',price:27999,used:18500,watts:1000,use:'RTX 5080 / 5090',spec:'1000 Вт · 80+ Titanium',desc:'Для флагманских сборок.'},
+
+  // Корпуса
+  {cat:'Корпус',name:'Zalman T6 Black',price:3999,used:2000,use:'Ультрабюджет',spec:'mATX · базовый',desc:'Простой корпус для офисного и бюджетного ПК.'},
+  {cat:'Корпус',name:'ARDOR GAMING Rare Minicase',price:6299,used:3500,use:'Компактный игровой',spec:'mATX · Mesh · стекло',desc:'Хороший продув для средних сборок.'},
+  {cat:'Корпус',name:'Lian Li Lancool 216',price:10999,used:6800,use:'Мощный игровой ПК',spec:'ATX · Mesh · Airflow',desc:'Один из лучших корпусов по охлаждению.'},
+  {cat:'Корпус',name:'Lian Li O11 Dynamic EVO',price:16999,used:11000,use:'Аквариум / СЖО',spec:'Full-Tower · стекло',desc:'Для красивых топовых сборок.'},
+
+  // Охлаждение
+  {cat:'Охлаждение',name:'ID-COOLING SE-214-XT',price:2199,used:1100,use:'До 130 Вт',spec:'Башня · 4 трубки',desc:'Хит для Ryzen 5 5600 / 7500F и i5-12400F.'},
+  {cat:'Охлаждение',name:'DeepCool AK400',price:4499,used:2400,use:'До 220 Вт',spec:'Башня · 120 мм',desc:'Тихий и эффективный кулер.'},
+  {cat:'Охлаждение',name:'Thermalright Peerless Assassin 120',price:6999,used:4000,use:'До 260 Вт',spec:'Двухсекционная башня',desc:'Легко справляется с 7800X3D и 9800X3D.'},
+  {cat:'Охлаждение',name:'Arctic Liquid Freezer III 240',price:10999,used:6500,use:'Горячие CPU',spec:'СЖО 240 мм',desc:'Компактная водянка с мощной помпой.'},
+  {cat:'Охлаждение',name:'Arctic Liquid Freezer III 360',price:15499,used:9000,use:'Топовые CPU',spec:'СЖО 360 мм',desc:'Для i7-14700K, i9-14900K и Ryzen 9.'}
+];
+// Платы остальных чипсетов (цены ориентировочные)
+`ASRock A320M-HDV R4.0,4999,AM4,4|ASUS Prime B350-Plus,5999,AM4,4|MSI X370 Gaming Pro Carbon,7999,AM4,4|MSI X470 Gaming Plus,9999,AM4,4|ASUS Prime A520M-K,6999,AM4,4|Gigabyte B550M DS3H,10499,AM4,4|ASUS TUF Gaming B550-Plus,14999,AM4,4|ASUS TUF Gaming X570-Plus,19999,AM4,4|Gigabyte X570 Aorus Elite,21999,AM4,4|MSI PRO A620M-E,8999,AM5,5|ASRock B650M-HDV/M.2,12999,AM5,5|ASUS TUF Gaming B650-Plus WiFi,21999,AM5,5|ASUS ROG Strix B650E-F Gaming WiFi,29999,AM5,5|Gigabyte X670 Gaming X AX,27999,AM5,5|ASRock X670E Steel Legend,32999,AM5,5|ASUS Prime B840-Plus WiFi,14999,AM5,5|MSI MAG B850 Tomahawk Max WiFi,24999,AM5,5|MSI PRO X870-P WiFi,28999,AM5,5|Gigabyte X870 Aorus Elite WiFi7,34999,AM5,5|ASUS ROG Strix X870E-E Gaming WiFi,54999,AM5,5|MSI MPG X870E Carbon WiFi,52999,AM5,5|ASUS Prime H610M-K D4,8999,LGA1700,4|MSI PRO B660M-A DDR4,11999,LGA1700,4|ASUS TUF Gaming H670-Plus D4,16999,LGA1700,4|Gigabyte Z690 UD DDR4,17999,LGA1700,4|ASRock B760M Pro RS,13999,LGA1700,5|ASRock H770 Pro RS,16999,LGA1700,5|MSI PRO Z790-P WiFi,22999,LGA1700,5|Gigabyte H810M H,9999,LGA1851,5|MSI PRO B860M-A WiFi,18999,LGA1851,5|ASUS TUF Gaming B860-Plus WiFi,22999,LGA1851,5|MSI PRO Z890-P WiFi,27999,LGA1851,5|Gigabyte Z890 Aorus Elite WiFi7,34999,LGA1851,5`.split('|').forEach(x=>{
+  const [name,p,socket,d]=x.split(','), ramType='DDR'+d, old=/A320|B350|X370|X470/.test(name);
+  parts.push({cat:'Материнская плата',name,price:+p,used:Math.round(p*.0065)*100,socket,ramType,use:'Плата '+socket,spec:socket+' · '+ramType,desc:old?'Старый чипсет: для Ryzen 5000 может понадобиться обновить BIOS.':'Перед покупкой проверьте поддержку процессора.'});
+});
+[['225F',17999,'10C · LGA1851'],['245K',27999,'14C · LGA1851'],['265K',35999,'20C · LGA1851'],['285K',62999,'24C · LGA1851']].forEach(([m,price,spec])=>parts.push({cat:'Процессор',name:'Intel Core Ultra '+({225:5,245:5,265:7,285:9}[parseInt(m)])+' '+m,price,used:Math.round(price*.007)*100,socket:'LGA1851',use:'Игры и работа',spec,desc:'Платформа LGA1851, только DDR5.'}));
+
+// Navigation & Mobile Drawer
+const sidebar = document.getElementById('sidebar');
+const overlay = document.getElementById('overlay');
+function closeMenu(){ sidebar.classList.remove('open'); overlay.classList.remove('open'); }
+document.getElementById('openMenu').onclick = () => { sidebar.classList.add('open'); overlay.classList.add('open'); };
+overlay.onclick = closeMenu;
+
+function showTab(id){
+  document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('#sideNav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  closeMenu();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+document.querySelectorAll('#sideNav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => showTab(b.dataset.go));
+
+// Sync global market selector with catalog market selector
+const globalMarket = document.getElementById('globalMarket');
+const catalogMarket = document.getElementById('catalogMarket');
+globalMarket.addEventListener('change', () => {
+  catalogMarket.value = globalMarket.value;
+  renderParts();
+  if(globalMarket.value === 'avito'){
+    document.getElementById('budgetCondition').value = 'used';
+  } else {
+    document.getElementById('budgetCondition').value = 'new';
+    document.getElementById('budgetMarket').value = globalMarket.value;
+  }
+  renderBudget();
+});
+catalogMarket.addEventListener('change', () => {
+  globalMarket.value = catalogMarket.value;
+  renderParts();
+});
+
+// Catalog rendering + "Проверить цену" button
+const searchInput = document.getElementById('partSearch');
+const suggestionsBox = document.getElementById('searchSuggestions');
+
+function renderParts(){
+  const q = searchInput.value.toLowerCase().trim();
+  const cat = document.getElementById('category').value;
+  const mk = catalogMarket.value;
+
+  const list = parts.filter(p =>
+    (cat === 'all' || p.cat === cat) &&
+    (!q || (p.name + ' ' + p.cat + ' ' + p.spec + ' ' + p.desc).toLowerCase().includes(q))
+  );
+
+  document.getElementById('partsGrid').innerHTML = list.map(p => {
+    const curPrice = getPrice(p, mk);
+    const otherText = mk === 'avito' ? `Новое (DNS): ~${fmt(p.price)}` : `Б/У (Авито): ~${fmt(p.used)}`;
+    const link = getMarketUrl(p.name, mk);
+    return `
+      <article class="card">
+        <div>
+          <span class="tag">${p.cat}</span>
+          <h3>${p.name}</h3>
+          <p>${p.desc}</p>
+        </div>
+        <div>
+          <div class="meta">
+            <span>${p.use}</span>
+            <div class="price-box">
+              <b class="price">${fmt(curPrice)}</b>
+              <span class="price-used">${otherText}</span>
+            </div>
+          </div>
+          <div class="meta"><span>Характеристики</span><b>${p.spec}</b></div>
+          <div class="price-check-row">
+            <select class="card-market-select" aria-label="Площадка для ${p.name.replace(/"/g,'&quot;')}">
+              ${Object.entries(markets).map(([k, m]) => `<option value="${k}" ${k===mk?'selected':''}>${m.name}</option>`).join('')}
+            </select>
+            <a class="check-price-btn" href="${link}" target="_blank" rel="noopener noreferrer">🔎 Посмотреть цену →</a>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('') || '<div class="card">Ничего не найдено. Попробуй другой запрос.</div>';
+
+  const grid = document.getElementById('partsGrid');
+  grid.querySelectorAll('.card').forEach((card, idx) => {
+    const p = list[idx];
+    if(!p) return;
+    const sel = card.querySelector('.card-market-select');
+    const linkEl = card.querySelector('.check-price-btn');
+    const priceEl = card.querySelector('.price');
+    const otherEl = card.querySelector('.price-used');
+    if(!sel || !linkEl) return;
+    sel.addEventListener('change', () => {
+      const chosen = sel.value;
+      const cur = getPrice(p, chosen);
+      if(priceEl) priceEl.textContent = fmt(cur);
+      if(otherEl) otherEl.textContent = chosen === 'avito' ? `Новое (DNS): ~${fmt(p.price)}` : `Б/У (Авито): ~${fmt(p.used)}`;
+      linkEl.href = getMarketUrl(p.name, chosen);
+      linkEl.textContent = `🔎 На ${markets[chosen].name} →`;
+    });
+  });
+}
+
+searchInput.addEventListener('input', () => {
+  renderParts();
+  const q = searchInput.value.toLowerCase().trim();
+  if(!q){ suggestionsBox.classList.remove('open'); return; }
+  const matches = parts.filter(p => (p.name+' '+p.cat+' '+p.spec).toLowerCase().includes(q)).slice(0,7);
+  if(!matches.length){ suggestionsBox.classList.remove('open'); return; }
+  suggestionsBox.innerHTML = matches.map(p =>
+    `<div class="suggestion-item" data-name="${p.name.replace(/"/g,'&quot;')}"><span>${p.name} <small style="color:var(--muted)">(${p.cat})</small></span><span class="sug-price">${fmt(getPrice(p, catalogMarket.value))}</span></div>`
+  ).join('');
+  suggestionsBox.querySelectorAll('.suggestion-item').forEach(el => el.onmousedown = e => {
+    e.preventDefault(); searchInput.value = el.dataset.name; suggestionsBox.classList.remove('open'); renderParts();
+  });
+  suggestionsBox.classList.add('open');
+});
+searchInput.addEventListener('blur', () => setTimeout(() => suggestionsBox.classList.remove('open'), 150));
+document.getElementById('category').addEventListener('change', renderParts);
+
+// Совместимость и подбор
+function needW(cpu,gpu){
+  if(!gpu || !gpu.tdp) return 450;
+  const t=[[/5090/,1000],[/5080/,850],[/4080|5070 Ti|9070 XT/,750],[/4070 Ti|7800 XT|7700 XT/,700],[/5070|4070|3070|6700 XT|2080|2070 Super/,650],[/5060 Ti|3060 Ti/,600]].find(x=>x[0].test(gpu.name));
+  return (t ? t[1] : Math.max(450,gpu.tdp+350)) + (/14900K|14700K|285K|265K/.test(cpu.name) ? 100 : 0);
+}
+function hasIgpu(c){ return /5600G/.test(c.name) || (c.socket==='AM5' && !/7500F/.test(c.name)) || (/LGA1(700|851)/.test(c.socket) && !/\d(F|KF)$/.test(c.name)); }
+function boardOk(c,b){
+  if(/285K|265K/.test(c.name)) return /Z890|B860/.test(b.name);
+  if(/245K/.test(c.name)) return !/H810/.test(b.name);
+  if(/14900K|14700K/.test(c.name)) return /Z790|Z690|B760 Gaming/.test(b.name);
+  if(/14600KF/.test(c.name)) return !/H610/.test(b.name);
+  if(/7950X|Ryzen 9/.test(c.name)) return !/A620|A320/.test(b.name);
+  if(/X3D/.test(c.name) && c.socket==='AM4') return !/A520|A320/.test(b.name);
+  return true;
+}
+function minCooler(c){
+  if(/285K/.test(c.name)) return 4;
+  if(/265K/.test(c.name)) return 3;
+  if(/245K/.test(c.name)) return 1;
+  if(/14900K|14700K/.test(c.name)) return 4;
+  if(/7950X/.test(c.name)) return 3;
+  if(/9800X3D|7800X3D/.test(c.name)) return 2;
+  return /14600KF|7700|7900|5800X3D|5700X3D/.test(c.name) ? 1 : 0;
+}
+function combos(key, budget, noGpu){
+  const by = c => parts.filter(x => x.cat === c);
+  const none = {name:'Без видеокарты (встроенная графика)',price:0,used:0,tdp:0};
+  const gpus = noGpu ? [none] : [none, ...by('Видеокарта').filter(g => key === 'avito' || !/RTX 20[678]0/.test(g.name))];
+  const out = [];
+  for(const cpu of by('Процессор')) for(const board of by('Материнская плата')){
+    if(board.socket !== cpu.socket || !boardOk(cpu,board) || /A320|B350|X370|X470/.test(board.name)) continue;
+    const rams = by('Оперативная память').filter(r => r.ramType === board.ramType);
+    for(const gpu of gpus){
+      if(!gpu.tdp && !hasIgpu(cpu)) continue;
+      if(gpu.tdp >= 300 && /A620|H610|H810|A520/.test(board.name)) continue;
+      const psu = by('Блок питания').find(x => x.watts >= needW(cpu,gpu));
+      if(!psu) continue;
+      const ram = rams[budget >= 220000 && rams[1] ? 1 : 0];
+      const drive = by('SSD')[budget >= 120000 ? 2 : 1];
+      const cool = by('Охлаждение')[minCooler(cpu)];
+      const cas = by('Корпус')[gpu.tdp >= 250 || minCooler(cpu) >= 3 ? 2 : 0];
+      const c = {cpu,gpu,board,ram,drive,psu,cas,cool};
+      c.total = Object.values(c).reduce((s,it) => s + getPrice(it,key), 0);
+      out.push(c);
+    }
+  }
+  return out;
+}
+function autoBuildByBudget(minB, maxB, cond, mk, opts={}){
+  const all = combos(cond==='used'?'avito':mk, maxB, opts.noGpu);
+  const wg = {cpu_heavy:0.5, creator:0.55}[opts.profile] ?? 0.65;
+  const score = c => {
+    const g = getGpuFpsIndex(c.gpu), p = getCpuFpsIndex(c.cpu);
+    return g*wg + p*(1-wg) - Math.max(0,g-p-20)*0.5 - Math.max(0,p-g-10)*0.5;
+  };
+  const meets = c => !opts.targetFps || estimateFpsFromParts(c.cpu,c.gpu,opts.focusGame||'cs2') >= opts.targetFps;
+  const fit = all.filter(c => c.total <= maxB).sort((a,b) => meets(b)-meets(a) || score(b)-score(a) || a.total-b.total);
+  return fit[0] || all.sort((a,b) => a.total-b.total)[0] || null;
+}
+
+function renderBudget(){
+  const minEl = document.getElementById('budgetMin');
+  const maxEl = document.getElementById('budgetMax');
+  const cond = document.getElementById('budgetCondition').value;
+  const mWrap = document.getElementById('marketWrap');
+  const mk = document.getElementById('budgetMarket').value;
+  mWrap.style.display = cond === 'used' ? 'none' : 'flex';
+
+  let minB = Math.max(0, parseInt(minEl.value,10) || 0);
+  let maxB = Math.max(0, parseInt(maxEl.value,10) || 0);
+  if(maxB < minB){ const t=minB; minB=maxB; maxB=t; }
+
+  const activeKey = cond === 'used' ? 'avito' : mk;
+  const activeName = markets[activeKey].name;
+  const build = autoBuildByBudget(minB, maxB, cond, mk);
+  const statusEl = document.getElementById('budgetStatus');
+  const resEl = document.getElementById('budgetResults');
+
+  if(!build){ statusEl.textContent='Не удалось подобрать сборку.'; resEl.innerHTML=''; return; }
+
+  const p = item => getPrice(item, activeKey);
+  const fits = build.total <= maxB;
+  const diff = maxB - build.total;
+
+  statusEl.innerHTML = fits && build.total < minB
+    ? `Дороже подходящей сборки в каталоге нет: лучшая стоит <b>${fmt(build.total)}</b>, это ниже вашего минимума.`
+    : fits
+    ? `Подобрана совместимая сборка в бюджет <b>${fmt(minB)} – ${fmt(maxB)}</b> (${activeName}).`
+    : `В бюджет до <b>${fmt(maxB)}</b> (${activeName}) не помещается даже минимальная сборка — показана самая доступная конфигурация.`;
+
+  const list = [
+    ['Процессор', build.cpu], ['Видеокарта', build.gpu], ['Материнская плата', build.board],
+    ['Оперативная память', build.ram], ['Накопитель', build.drive], ['Блок питания', build.psu],
+    ['Корпус', build.cas], ['Охлаждение', build.cool]
+  ];
+
+  let mBadges = '';
+  if(cond === 'new'){
+    mBadges = '<div class="market-badges">' + ['dns','ozon','wb','ym','citilink'].map(k => {
+      const sum = list.reduce((s,[,it]) => s + getPrice(it, k), 0);
+      return `<div class="market-badge ${k===mk?'active-m':''}">${markets[k].name}<b>≈ ${fmt(sum)}</b></div>`;
+    }).join('') + '</div>';
+  }
+
+  resEl.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <span class="tag">${activeName} · Сокет ${build.cpu.socket} · ${build.ram.ramType}</span>
+        <span class="budget-diff ${fits?'ok':'over'}">${fits ? '✅ Остаётся '+fmt(diff) : '⚠️ Не хватает '+fmt(Math.abs(diff))}</span>
+      </div>
+      <h3 style="margin-top:10px">Итого: <span style="color:var(--gold)">${fmt(build.total)}</span></h3>
+      ${mBadges}
+      <ul class="auto-part-list">
+        ${list.map(([cat,it]) => `
+          <li>
+            <div><span class="ap-cat">${cat}</span><span class="ap-name">${it.name}</span></div>
+            <div class="ap-right">
+              <span class="ap-price">${p(it) ? fmt(p(it)) : 'Встроенная'}</span>
+              ${p(it) ? `<a class="ap-link" href="${getMarketUrl(it.name, activeKey)}" target="_blank" rel="noopener noreferrer">Проверить цену →</a>` : ''}
+            </div>
+          </li>
+        `).join('')}
+      </ul>
+    </div>
+  `;
+}
+
+document.getElementById('budgetMin').addEventListener('input', renderBudget);
+document.getElementById('budgetMax').addEventListener('input', renderBudget);
+document.getElementById('budgetCondition').addEventListener('change', renderBudget);
+document.getElementById('budgetMarket').addEventListener('change', renderBudget);
+document.querySelectorAll('.budget-chip').forEach(ch => ch.onclick = () => {
+  document.getElementById('budgetMin').value = ch.dataset.min;
+  document.getElementById('budgetMax').value = ch.dataset.max;
+  renderBudget();
+});
+
+// DIY Configurator
+const diyIds = [
+  ['diyCpu', p => p.cat==='Процессор'], ['diyGpu', p => p.cat==='Видеокарта'],
+  ['diyBoard', p => p.cat==='Материнская плата'], ['diyRam', p => p.cat==='Оперативная память'],
+  ['diyStorage', p => p.cat==='SSD'], ['diyPsu', p => p.cat==='Блок питания'],
+  ['diyCase', p => p.cat==='Корпус'], ['diyCooler', p => p.cat==='Охлаждение']
+];
+const diyLists = {};
+diyIds.forEach(([id, fn]) => {
+  diyLists[id] = id === 'diyGpu'
+    ? [{name:'Без видеокарты (встроенная графика)',price:0,used:0,tdp:0}, ...parts.filter(fn)]
+    : parts.filter(fn);
+  const el = document.getElementById(id);
+  el.innerHTML = diyLists[id].map((o,i) => `<option value="${i}">${o.name} — ${fmt(o.price)}</option>`).join('');
+  el.addEventListener('change', updateDiy);
+});
+{ const c = diyLists.diyCpu[0];
+  const bi = diyLists.diyBoard.findIndex(b => b.socket === c.socket);
+  document.getElementById('diyBoard').value = bi;
+  document.getElementById('diyRam').value = diyLists.diyRam.findIndex(r => r.ramType === diyLists.diyBoard[bi].ramType);
+  document.getElementById('diyGpu').value = 1; }
+function updateDiy(){
+  const g = id => diyLists[id][+document.getElementById(id).value];
+  const cpu=g('diyCpu'), gpu=g('diyGpu'), board=g('diyBoard'), ram=g('diyRam'), st=g('diyStorage'), psu=g('diyPsu'), cs=g('diyCase'), cl=g('diyCooler');
+  document.getElementById('diyTotalNew').textContent = '≈ ' + fmt([cpu,gpu,board,ram,st,psu,cs,cl].reduce((s,x)=>s+x.price,0));
+  document.getElementById('diyTotalUsed').textContent = '≈ ' + fmt([cpu,gpu,board,ram,st,psu,cs,cl].reduce((s,x)=>s+x.used,0));
+  const errs = buildErrors(cpu,gpu,board,ram,psu,cl);
+  document.getElementById('diyChecks').innerHTML = errs.length ? errs.join('<br>') : '✅ Сокет, тип памяти и запас мощности БП совместимы!';
+}
+updateDiy();
+
+// Сборки: готовые (30 шт.) и свои
+function buildErrors(cpu,gpu,board,ram,psu,cl){
+  const e=[];
+  if(cpu.socket!==board.socket) e.push(`⚠️ Сокет процессора (${cpu.socket}) не совпадает с платой (${board.socket}).`);
+  if(board.ramType!==ram.ramType) e.push(`⚠️ Тип памяти (${ram.ramType}) не совпадает с платой (${board.ramType}).`);
+  if(!gpu.tdp && !hasIgpu(cpu)) e.push('⚠️ Нет встроенной графики: нужна видеокарта.');
+  if(psu.watts<needW(cpu,gpu)) e.push(`⚠️ Нужен БП от ${needW(cpu,gpu)} Вт.`);
+  if(cpu.socket===board.socket && !boardOk(cpu,board)) e.push('⚠️ Плата слабовата для этого процессора.');
+  if(diyLists.diyCooler.indexOf(cl)<minCooler(cpu)) e.push(`⚠️ Охлаждения мало, нужен минимум ${diyLists.diyCooler[minCooler(cpu)].name}.`);
+  return e;
+}
+const gameLabels={cs2:'CS2',dota2:'Dota 2',valorant:'Valorant',fortnite:'Fortnite',warzone:'Warzone',cyberpunk:'Cyberpunk 2077',gta5:'GTA V'};
+const noGpuItem=diyLists.diyGpu[0];
+const findPart=n=>n==='-'?noGpuItem:parts.find(p=>p.name.includes(n))||noGpuItem;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const presets=[
+ ['Офис / учёба','📝 Для учёбы','5600G|-|A520M|D35|NV2|PF450|Zalman|SE-214'],
+ ['Минимум','🪙 Самый дешёвый игровой','12100F|GTX 1650|H610M|D35|NV2|PF450|Zalman|SE-214'],
+ ['1080p','🎯 Эконом на RX 6600','Ryzen 5 5600|RX 6600|B450M|D35|NV2|550W|Zalman|SE-214'],
+ ['1080p','🕹 Для киберспорта','12400F|RX 7600|H610M|D35|SN850X 1TB|550W|ARDOR|SE-214'],
+ ['1080p','❄ Холодный на RTX 4060','Ryzen 5 5600|RTX 4060|B550-A|Beast DDR4|SN850X 1TB|550W|ARDOR|SE-214'],
+ ['Full HD','⚡ Игровой на RTX 5060','12400F|RTX 5060|B760M|D35|SN850X 1TB|550W|ARDOR|SE-214'],
+ ['1440p','🔁 Апгрейд AM4','5700X3D|RX 9060 XT|B550-A|Beast DDR4|SN850X 1TB|550W|ARDOR|AK400'],
+ ['1440p','🌟 Золотая середина AM5','7500F|RX 9060 XT|A620M|Beast DDR5 32|SN850X 1TB|550W|ARDOR|SE-214'],
+ ['1440p','🔥 RTX 5060 Ti 16GB','Ryzen 5 7600|5060 Ti 16GB|B650|Beast DDR5 32|SN850X 1TB|750W|ARDOR|SE-214'],
+ ['Работа','🎬 Монтаж и стримы','14600KF|5060 Ti 16GB|B760 Gaming|Beast DDR5 32|990 Pro|750W|Lancool|AK400'],
+ ['1440p Ultra','💎 7800X3D + RTX 5070','7800X3D|RTX 5070|B650|Beast DDR5 32|SN850X 1TB|750W|Lancool|Peerless'],
+ ['2K / 4K','🚀 9800X3D + RTX 5070 Ti','9800X3D|5070 Ti|B650|Lancer|990 Pro|750W|Lancool|Peerless'],
+ ['4K','🏔 9800X3D + RTX 5080','9800X3D|RTX 5080|B650|Lancer|990 Pro|GX-850|Lancool|Peerless'],
+ ['Максимум','👑 Флагман на RTX 5090','9800X3D|RTX 5090|X670E|DDR5 64|SN850X 4TB|1000W|O11|III 360'],
+ ['1080p','⚔ Бюджет на RTX 3050','12100F|RTX 3050|H610M|D35|NV2|550W|Zalman|SE-214'],
+ ['1080p','🛡 Народный RTX 3060 12GB','Ryzen 5 5600|RTX 3060 12GB|B550-A|Beast DDR4|SN850X 1TB|550W|ARDOR|SE-214'],
+ ['1080p','❄ Б/У хит RTX 3060 Ti','12400F|RTX 3060 Ti|B760M|D35|SN850X 1TB|650W|ARDOR|SE-214'],
+ ['1080p','⚡ RTX 5050 Full HD','Ryzen 5 5600|RTX 5050|B550-A|Beast DDR4|SN850X 1TB|550W|ARDOR|SE-214'],
+ ['1080p','🎮 RX 7600 XT 16GB','7500F|RX 7600 XT|A620M|Crucial DDR5|SN850X 1TB|650W|ARDOR|SE-214'],
+ ['1440p','🔥 RTX 4060 Ti 16GB ИИ','7500F|4060 Ti 16GB|B650|Beast DDR5 32|SN850X 1TB|650W|ARDOR|SE-214'],
+ ['1440p','⚖ RTX 4070 Super 2K','Ryzen 5 7600|4070 Super|B650|Beast DDR5 32|SN850X 1TB|650W|ARDOR|AK400'],
+ ['1440p','🌊 RX 7800 XT 16GB','Ryzen 5 7600|RX 7800 XT|B650|Beast DDR5 32|SN850X 1TB|750W|Lancool|AK400'],
+ ['1440p','🎯 RTX 5060 Ti 8GB','12400F|5060 Ti 8GB|B760M|Beast DDR4|SN850X 1TB|650W|ARDOR|SE-214'],
+ ['Работа','💼 Офис на Ryzen 5 7600','Ryzen 5 7600|-|A620M|Crucial DDR5|NV2|PF450|Zalman|SE-214'],
+ ['Работа','🎞 Видеомонтаж на i7-14700K','14700K|RTX 4070|Z790|Beast DDR5 32|990 Pro|750W|Lancool|III 360'],
+ ['Работа','🧠 Локальный ИИ 32 ГБ','Ryzen 7 7700|5060 Ti 16GB|B650|Lancer|990 Pro|750W|Lancool|AK400'],
+ ['2K / 4K','🚀 Ryzen 9 7900 + RTX 5070','7900|RTX 5070|B650|Beast DDR5 32|990 Pro|750W|Lancool|AK400'],
+ ['2K / 4K','⚡ RX 9070 XT 2K/4K','7800X3D|RX 9070 XT|B650|Lancer|990 Pro|750W|Lancool|Peerless'],
+ ['4K','🏔 RTX 4080 Super 4K','7800X3D|4080 Super|B650|Lancer|990 Pro|GX-850|Lancool|Peerless'],
+ ['Максимум','🖥 Студия Ryzen 9 7950X','7950X|RTX 5080|X670E|DDR5 64|SN850X 4TB|GX-850|O11|III 360']
+];
+let saved=[];
+try{ saved=JSON.parse(localStorage.getItem('tide_builds'))||[]; }catch(_){}
+function persist(){ try{ localStorage.setItem('tide_builds',JSON.stringify(saved)); }catch(_){} }
+function makeBuild(tag,title,items){
+  const sum=k=>items.reduce((a,p)=>a+getPrice(p,k),0);
+  const fps={}; for(const g in gameLabels) fps[g]=estimateFpsFromParts(items[0],items[1],g);
+  return {tag,title,items,newP:sum('dns'),usedP:sum('avito'),fps};
+}
+const ready=presets.map(([t,n,l])=>makeBuild(t,n,l.split('|').map(findPart)));
+const mine=()=>saved.map(b=>makeBuild('Моя',b.name,b.items.map(n=>parts.find(p=>p.name===n)||noGpuItem)));
+const buildCard=(b,key,del)=>`<div class="card build-card"><div><span class="tag">${b.tag}</span><h3>${esc(b.title)}</h3><div class="total">${fmt(b.newP)}</div><div class="total-used">Б/У: ${fmt(b.usedP)}</div><ul>${b.items.map(p=>`<li>${p.name}</li>`).join('')}</ul></div><div><button class="check-price-btn" data-fps="${key}">📊 Проверить FPS</button>${del!==undefined?`<button class="check-price-btn" data-del="${del}">🗑 Удалить</button>`:''}</div></div>`;
+const fpsBuildSelect=document.getElementById('fpsBuildSelect'), fpsResSelect=document.getElementById('fpsResSelect'), fpsBarsWrap=document.getElementById('fpsBarsWrap');
+function renderFpsCalc(){
+  const v=fpsBuildSelect.value, b=(v[0]==='m'?mine():ready)[+v.slice(1)]||ready[0];
+  const mult={'2160':0.48,'1440':0.74}[fpsResSelect.value]||1;
+  fpsBarsWrap.innerHTML=Object.entries(gameLabels).map(([k,label])=>{
+    const n=Math.max(20,Math.round(b.fps[k]*mult)), color=n>=144?'#ff4d5e':n>=60?'var(--gold)':'#9e2a3b';
+    return `<div style="background:rgba(18,7,10,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px;min-width:0;backdrop-filter:blur(10px)"><b style="display:block">${label}</b><span style="color:${color};font-weight:800;white-space:nowrap">≈ ${n} FPS</span><div style="height:8px;background:rgba(255,255,255,.08);border-radius:99px;margin-top:6px"><div style="width:${Math.min(100,n/5.4)}%;height:100%;background:${color};border-radius:99px"></div></div></div>`;
+  }).join('');
+}
+function renderBuilds(){
+  const my=mine(), cur=fpsBuildSelect.value||'p5';
+  const opt=(a,k)=>a.map((b,i)=>`<option value="${k}${i}">${esc(b.title)}</option>`).join('');
+  fpsBuildSelect.innerHTML=(my.length?`<optgroup label="Мои сборки">${opt(my,'m')}</optgroup>`:'')+`<optgroup label="Готовые (30 шт.)">${opt(ready,'p')}</optgroup>`;
+  fpsBuildSelect.value=cur; if(fpsBuildSelect.selectedIndex<0) fpsBuildSelect.value='p5';
+  document.getElementById('buildsGrid').innerHTML=ready.map((b,i)=>buildCard(b,'p'+i)).join('');
+  document.getElementById('myList').innerHTML=my.map((b,i)=>buildCard(b,'m'+i,i)).join('')||'<div class="card">Пока нет сохранённых сборок.</div>';
+  renderFpsCalc();
+}
+diyIds.forEach(([id])=>{
+  const src=document.getElementById(id), lab=src.closest('label').cloneNode(true), sel=lab.querySelector('select');
+  sel.id='my_'+id; sel.value=src.value; sel.onchange=updateMine;
+  document.getElementById('myGrid').appendChild(lab);
+});
+function myParts(){ return diyIds.map(([id])=>diyLists[id][+document.getElementById('my_'+id).value]); }
+function updateMine(){
+  const [cpu,gpu,board,ram,,psu,,cl]=myParts(), e=buildErrors(cpu,gpu,board,ram,psu,cl);
+  const total=myParts().reduce((a,p)=>a+p.price,0);
+  document.getElementById('myChecks').innerHTML=`<b>Итого: ≈ ${fmt(total)}</b><br>`+(e.join('<br>')||'✅ Всё совместимо');
+  document.getElementById('mySave').disabled=cpu.socket!==board.socket||board.ramType!==ram.ramType||(!gpu.tdp&&!hasIgpu(cpu));
+}
+document.getElementById('mySave').onclick=()=>{
+  const el=document.getElementById('myName'), name=el.value.trim()||'Сборка '+(saved.length+1);
+  saved.push({name,items:myParts().map(p=>p.name)}); el.value=''; persist(); renderBuilds();
+  document.getElementById('myList').lastElementChild.scrollIntoView({behavior:'smooth'});
+};
+document.addEventListener('click',e=>{
+  const d=e.target.dataset;
+  if(d.del!==undefined){ saved.splice(+d.del,1); persist(); fpsBuildSelect.value='p5'; renderBuilds(); }
+  if(d.fps){ showTab('builds'); fpsBuildSelect.value=d.fps; renderFpsCalc(); setTimeout(()=>document.getElementById('fpsCalcCard').scrollIntoView({behavior:'smooth',block:'center'}),100); }
+});
+fpsBuildSelect.onchange=fpsResSelect.onchange=renderFpsCalc;
+renderBuilds(); updateMine();
+
+// Compare
+const cmpBody = document.getElementById('compareBody');
+function fillCompare(){
+  const t = document.getElementById('typeSelect').value;
+  const arr = parts.filter(p => p.cat === (t==='gpu'?'Видеокарта':'Процессор'));
+  ['compareA','compareB'].forEach((id, idx) => {
+    document.getElementById(id).innerHTML = arr.map((x,j) => `<option value="${j}" ${j===idx?'selected':''}>${x.name}</option>`).join('');
+  });
+  renderCompare();
+}
+function renderCompare(){
+  const t = document.getElementById('typeSelect').value;
+  const arr = parts.filter(p => p.cat === (t==='gpu'?'Видеокарта':'Процессор'));
+  const a = arr[+document.getElementById('compareA').value], b = arr[+document.getElementById('compareB').value];
+  document.getElementById('nameA').textContent = a.name;
+  document.getElementById('nameB').textContent = b.name;
+  cmpBody.innerHTML = [
+    ['Цена (DNS, новое)', fmt(a.price), fmt(b.price)],
+    ['Цена (Авито, б/у)', fmt(a.used), fmt(b.used)],
+    ['Характеристики', a.spec, b.spec],
+    ['Для чего подходит', a.use, b.use],
+    [t==='gpu'?'Энергопотребление':'Сокет', t==='gpu'?a.tdp+' Вт':a.socket, t==='gpu'?b.tdp+' Вт':b.socket]
+  ].map(([k,v1,v2]) => `<tr><td>${k}</td><td>${v1}</td><td>${v2}</td></tr>`).join('');
+}
+document.getElementById('typeSelect').onchange = fillCompare;
+document.getElementById('compareA').onchange = renderCompare;
+document.getElementById('compareB').onchange = renderCompare;
+fillCompare();
+
+// AI Assistant Logic
+const aiMessages = document.getElementById('aiMessages');
+const aiInput = document.getElementById('aiInput');
+const aiHistory = [];
+
+function addMsg(text, who){
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  if(who === 'user') div.textContent = text; else div.innerHTML = text;
+  aiMessages.appendChild(div);
+  aiMessages.scrollTop = aiMessages.scrollHeight;
+}
+function parseBudgetFromText(q){
+  const mK = q.match(/(?<!\d)(\d{2,4}|\d{1,3}\s\d{3})\s*(?:тыс[а-я]*|т\.?р|тр|к|k)(?![а-яa-z])/i);
+  if(mK) return parseInt(mK[1].replace(/\s+/g,''), 10) * 1000;
+  const mNum = q.match(/(\d{2,3}\s*\d{3})/);
+  if(mNum) return parseInt(mNum[1].replace(/\s+/g,''), 10);
+  return null;
+}
+function detectGamesFromText(q){
+  const found = [];
+  if(/(^|[^а-яё])кс|cs2|cs\s*2|counter/i.test(q)) found.push('cs2');
+  if(/дот|dota/i.test(q)) found.push('dota2');
+  if(/валорант|valorant/i.test(q)) found.push('valorant');
+  if(/фортнайт|fortnite/i.test(q)) found.push('fortnite');
+  if(/варзон|warzone|cod/i.test(q)) found.push('warzone');
+  if(/киберпанк|cyberpunk|2077/i.test(q)) found.push('cyberpunk');
+  if(/гта|gta/i.test(q)) found.push('gta5');
+  return found;
+}
+function getCpuFpsIndex(cpu){
+  if(!cpu || !cpu.name) return 45;
+  const n = cpu.name;
+  const u = {'285K':122,'265K':115,'245K':104,'225F':88}[n.slice(-4)]; if(u) return u;
+  if(n.includes('9800X3D')) return 145;
+  if(n.includes('7800X3D')) return 136;
+  if(n.includes('14900K')) return 128;
+  if(n.includes('7950X')) return 124;
+  if(n.includes('14700K')) return 120;
+  if(n.includes('7900')) return 114;
+  if(n.includes('5800X3D')) return 116;
+  if(n.includes('14600KF')) return 112;
+  if(n.includes('7700')) return 108;
+  if(n.includes('5700X3D')) return 108;
+  if(n.includes('7600')) return 100;
+  if(n.includes('7500F')) return 98;
+  if(n.includes('13400F')) return 90;
+  if(n.includes('12400F')) return 82;
+  if(n.includes('5600G')) return 66;
+  if(n.includes('5600')) return 78;
+  if(n.includes('12100F')) return 70;
+  return 60;
+}
+function getGpuFpsIndex(gpu){
+  if(!gpu || !gpu.tdp) return 28;
+  const n = gpu.name;
+  if(n.includes('5090')) return 195;
+  if(n.includes('5080')) return 160;
+  if(n.includes('5070 Ti') || n.includes('9070 XT')) return 148;
+  if(n.includes('5070')) return 134;
+  if(n.includes('5060 Ti') || n.includes('9060 XT')) return 122;
+  if(n.includes('5060')) return 108;
+  if(n.includes('5050')) return 92;
+  if(n.includes('4080')) return 148;
+  if(n.includes('4070 Ti')) return 136;
+  if(n.includes('4070 Super')) return 128;
+  if(n.includes('4070')) return 118;
+  if(n.includes('4060 Ti')) return 105;
+  if(n.includes('4060')) return 92;
+  if(n.includes('7800 XT')) return 120;
+  if(n.includes('7700 XT')) return 108;
+  if(n.includes('7600')) return 88;
+  if(n.includes('6700 XT')) return 98;
+  if(n.includes('6650 XT')) return 84;
+  if(n.includes('6600')) return 76;
+  if(n.includes('2080 Ti')) return 104;
+  if(n.includes('2080')) return 92;
+  if(n.includes('2070')) return 84;
+  if(n.includes('2060')) return 72;
+  if(n.includes('1660')) return 64;
+  if(n.includes('1650')) return 52;
+  return Math.max(45, Math.min(165, Math.round(gpu.price / 1400)));
+}
+function estimateFpsFromParts(cpu, gpu, game){
+  const isIgpu = !gpu || !gpu.tdp;
+  if(isIgpu){
+    const baseIgpu = {cs2:95, dota2:95, valorant:155, fortnite:75, warzone:48, cyberpunk:28, gta5:55}[game] || 55;
+    return Math.round(baseIgpu * (cpu && cpu.name.includes('7600') ? 1.12 : 1.0));
+  }
+  const cIdx = getCpuFpsIndex(cpu);
+  const gIdx = getGpuFpsIndex(gpu);
+  const cpuWeight = {cs2:0.65, valorant:0.70, dota2:0.60, fortnite:0.50, warzone:0.42, cyberpunk:0.28, gta5:0.5}[game] ?? 0.48;
+  const eff = cIdx * cpuWeight + gIdx * (1 - cpuWeight);
+  const gameScale = {cs2:1.95, valorant:2.55, dota2:1.75, fortnite:1.30, warzone:0.95, cyberpunk:0.82, gta5:1.35}[game] ?? 1.45;
+  return Math.max(25, Math.min(540, Math.round(eff * gameScale)));
+}
+function findMentionedParts(q){
+  const sig = t => [...t.toLowerCase().matchAll(/(?<!\d)(\d{4,5})(?!\d)\s*((?:x3d|kf|k|f|g)(?![a-zа-я]))?\s*(ti super|ti|super|xt)?(?:\s*(\d+)\s*(?:gb|гб))?/g)].map(m => ({n:m[1], s:(m[2]||'')+(m[3]||''), gb:m[4]}));
+  const found = [];
+  for(const m of sig(q)){
+    let c = parts.filter(p => /Процессор|Видеокарта/.test(p.cat) && sig(p.name)[0]?.n === m.n);
+    const exact = c.filter(p => sig(p.name)[0].s === m.s);
+    if(exact.length) c = exact; else if(m.s) continue;
+    const p = c.find(x => sig(x.name)[0].gb === m.gb) || c[0];
+    if(p && !found.includes(p)) found.push(p);
+  }
+  return found;
+}
+function parseTargetFps(q){
+  const m = q.match(/(\d{2,3})\s*\+?\s*(?:fps|фпс)/i);
+  return m ? parseInt(m[1], 10) : 0;
+}
+function autoBuildForTargetFps(targetFps, focusGame, cond, mk){
+  const all = combos(cond==='used'?'avito':mk, 150000);
+  const fps = c => estimateFpsFromParts(c.cpu,c.gpu,focusGame);
+  return all.filter(c => fps(c) >= targetFps).sort((a,b) => a.total-b.total)[0] || all.sort((a,b) => fps(b)-fps(a) || a.total-b.total)[0];
+}
+
+function getAiReply(qRaw){
+  const q = qRaw.toLowerCase().trim();
+  aiHistory.push(q);
+  const lastCtx = aiHistory.slice(-3).join(' ');
+
+  const budget = parseBudgetFromText(q);
+
+  if(!budget && /где .*(деш|выгод|купить|покупать)|озон|ozon|dns|днс|авито/.test(q)){
+    const sample=['Ryzen 5 7500F','RX 9060 XT','A620M','Beast DDR5 32'].map(n=>parts.find(p=>p.name.includes(n))).filter(Boolean);
+    const rows=Object.keys(markets).map(k=>[markets[k].name, sample.reduce((a,p)=>a+getPrice(p,k),0)]).sort((a,b)=>a[1]-b[1]);
+    return 'Пример: процессор, видеокарта, плата и память вместе по оценке сайта:<br>'+rows.map(r=>`• <b>${r[0]}</b>: ≈ ${fmt(r[1])}`).join('<br>')+'<br><br>💡 Дешевле всего обычно Б/У на Авито, но проверяй деталь перед оплатой и бери с гарантией продавца. Новое бери там, где есть гарантия. Цены расчётные, перед покупкой сверь на площадке.';
+  }
+  if(!budget && /ddr\s*[45]|оперативн/.test(q)){
+    const ram=t=>parts.filter(p=>p.cat==='Оперативная память'&&p.ramType===t).map(p=>`• ${p.name}: <b>${fmt(p.price)}</b>`).join('<br>');
+    return 'Для новой сборки бери <b>DDR5</b>: платформа AM5 работает только с ней, и под неё проще делать апгрейд. <b>DDR4</b> подойдёт, чтобы сэкономить или обновить старый ПК на AM4 или LGA1700 с DDR4-платой.<br><br>'+ram('DDR4')+'<br>'+ram('DDR5');
+  }
+  const targetFps = parseTargetFps(q);
+  const games = detectGamesFromText(q + ' ' + ((budget || targetFps) ? lastCtx : ''));
+  const focusGame = games[0] || 'cs2';
+  const isUsed = /б\/у|(^|[^а-яё])бу(?![а-яё])|авито/i.test(q);
+  const cond = isUsed ? 'used' : 'new';
+  const mk = globalMarket.value === 'avito' ? 'dns' : globalMarket.value;
+
+  const isCpuGame = /cs2|(^|[^а-яё])кс|valorant|валорант|dota|дот|fortnite|фортнайт|процессорн/i.test(q + ' ' + lastCtx);
+  const isCreator = /монтаж|стрим|рендер|нейросет|(^|[^а-яё])ии(?![а-яё])|3d|работ/i.test(q);
+  const profile = isCreator ? 'creator' : (isCpuGame ? 'cpu_heavy' : 'gpu_heavy');
+
+  const noGpu = /без (видеокарт|видюх|gpu)/.test(q);
+  const maxB = budget || (noGpu ? 80000 : 150000);
+
+  const mentioned = findMentionedParts(q);
+  if(mentioned.length >= 2 && /vs|против|сравни|лучше|разниц/i.test(q)){
+    const [a, b] = mentioned;
+    return `Сравниваю <b>${a.name}</b> и <b>${b.name}</b> по каталогу:<br>` +
+           `• <b>${a.name}:</b> ${fmt(a.price)} (Б/У ≈ ${fmt(a.used)}) · ${a.spec}<br>` +
+           `• <b>${b.name}:</b> ${fmt(b.price)} (Б/У ≈ ${fmt(b.used)}) · ${b.spec}<br>` +
+           `💡 Вывод: <b>${(a.tdp ? getGpuFpsIndex(a) >= getGpuFpsIndex(b) : getCpuFpsIndex(a) >= getCpuFpsIndex(b)) ? a.name : b.name}</b> быстрее по оценке сайта.`;
+  }
+
+  if(mentioned.length === 1 && /цен|сколько|стоит|характеристик|обзор|что за|бп|ватт/i.test(q)){
+    const p = mentioned[0];
+    const extra = p.tdp ? `<br>• Рекомендуемый БП: от <b>${needW({name:''},p)} Вт</b>` : (p.socket ? `<br>• Сокет: <b>${p.socket}</b>` : '');
+    return `<b>${p.name}</b> (${p.cat})<br>• Новое (DNS): <b>${fmt(p.price)}</b> · Б/У (Авито): <b>≈ ${fmt(p.used)}</b><br>• Характеристики: ${p.spec}<br>• ${p.desc}${extra}`;
+  }
+
+  if(budget || targetFps || /собери|собрать|подбери|сборк|пк для|игр|монтаж|стрим|уч[её]б/i.test(q)){
+    const b = (targetFps && !budget)
+      ? autoBuildForTargetFps(targetFps, focusGame, cond, mk, profile)
+      : autoBuildByBudget(0, maxB, cond, mk, { profile, targetFps, focusGame, noGpu });
+    if(b){
+      const activeKey = isUsed ? 'avito' : mk;
+      const p = item => item ? getPrice(item, activeKey) : 0;
+      const rows = [
+        ['CPU', b.cpu], ['GPU', b.gpu], ['Плата', b.board],
+        ['ОЗУ', b.ram], ['SSD', b.drive], ['БП', b.psu],
+        ['Корпус', b.cas], ['Кулер', b.cool]
+      ].map(([lbl, it]) => `• <b>${lbl}:</b> ${it.name} — <b>${p(it) ? fmt(p(it)) : 'iGPU'}</b>`).join('<br>');
+      const selectedGames = games.length ? games : ['cs2','dota2','cyberpunk'];
+      const fpsLines = selectedGames.map(g => `• <b>${gameLabels[g]}</b>: ≈ <b>${estimateFpsFromParts(b.cpu, b.gpu, g)} FPS</b> (1080p)`).join('<br>');
+      return `Подобрал сборку под <b>бюджет до ${fmt(maxB)}</b> (${isUsed ? 'Авито Б/У' : markets[mk].name}) — итого <b>${fmt(b.total)}</b>.<br><br>${rows}<br><br><b>Примерный FPS:</b><br>${fpsLines}`;
+    }
+  }
+
+  return 'Отвечу на любой вопрос по железу, сравню детали или соберу ПК под задачу и порог FPS (например: <b>«сборка для КС 200+ FPS до 170к»</b>).';
+}
+
+const sampleP = window.claude?.use ? window.claude.use('sample') : Promise.resolve(null);
+const chat=[]; let busy=false, cfg=null;
+try{ cfg=JSON.parse(localStorage.getItem('tide_ai')); }catch(_){}
+const sysPrompt=()=>'Ты ИИ-помощник сайта Tide Helper. Отвечай на любые вопросы, не только про ПК, на языке вопроса, честно и по делу, без Markdown. Сегодня декабрь 2026.';
+// Голосовой ответ на вопрос об авторе сайта
+const AUTHOR_VOICE='data:audio/mpeg;base64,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';
+function isAuthorQuestion(text){
+  const s=text.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim();
+  const verb='(?:написал|создал|сделал|разработал|сверстал|закодил|запилил|придумал)[аи]?';
+  const det='(?:(?:этот|этого|это|данный|ваш|твой|наш|такой|крутой|классный|весь|код) )*';
+  const obj='(?:сайт[а-я]{0,2}|проект|tide helper|тайд хелпер|тебя)(?= |$)(?! в мире)';
+  const who='(?:автор|создатель|разработчик)';
+  return [
+    `кто (?:же |вообще )?${verb} ${det}${obj}`,
+    `кто (?:же |вообще )?${det}${obj} ${verb}`,
+    `${who} ${det}(?:сайта|проекта|tide helper|тайд хелпера)`,
+    `кто ${det}${who} (?:сайта|проекта)`,
+    `(?:^|^а |^и |^скажи |^слушай )кто (?:же |тут |здесь |твой |у тебя )*${who}(?: тут| здесь| твой| этого| всего этого)?$`,
+    `чей (?:это |этот )?(?:сайт|проект)`,
+    `who (?:made|created|built|wrote|developed) (?:you|this (?:site|website))`,
+    `who(?: is|s| s) the (?:author|creator|developer)(?: of this (?:site|website))?$`
+  ].some(p=>new RegExp(p).test(s));
+}
+function addVoiceMsg(){
+  const div=document.createElement('div');
+  div.className='msg bot voice';
+  const btn=document.createElement('button');
+  btn.type='button'; btn.className='voice-btn'; btn.textContent='▶'; btn.setAttribute('aria-label','Прослушать голосовое сообщение');
+  const wave=document.createElement('span'); wave.className='voice-wave';
+  const bars=[5,9,16,20,12,6,3,4,11,18,22,15,10,19,21,14,8,4,7,17,20,12,6,3].map(v=>{ const i=document.createElement('i'); i.style.height=v+'px'; return wave.appendChild(i); });
+  const time=document.createElement('span'); time.className='voice-time'; time.textContent='0:04';
+  div.append(btn,wave,time); aiMessages.appendChild(div); aiMessages.scrollTop=aiMessages.scrollHeight;
+  const audio=new Audio(AUTHOR_VOICE);
+  const paint=()=>{ const k=audio.duration?audio.currentTime/audio.duration:0; bars.forEach((x,i)=>x.classList.toggle('on',i/bars.length<k)); };
+  audio.ontimeupdate=paint;
+  audio.onplay=()=>btn.textContent='❚❚';
+  audio.onpause=()=>btn.textContent='▶';
+  audio.onended=()=>{ audio.currentTime=0; paint(); };
+  btn.onclick=()=>audio.paused?audio.play():audio.pause();
+  audio.play().catch(()=>{}); // если браузер запретит автозапуск, останется кнопка ▶
+}
+
+async function sendAi(){
+  const txt=aiInput.value.trim();
+  if(!txt||busy) return;
+  if(isAuthorQuestion(txt)){
+    aiInput.value=''; addMsg(txt,'user'); addVoiceMsg(); return;
+  }
+  busy=true; aiInput.value=''; addMsg(txt,'user'); addMsg('Думаю…','bot');
+  const div=aiMessages.lastChild; div.style.whiteSpace='pre-wrap';
+  chat.push({role:'user',content:txt});
+  try{
+    const sample=await sampleP;
+    const input=[{role:'user',content:sysPrompt()},{role:'assistant',content:'Понял.'},...chat.slice(-9)];
+    let answer, sources=[];
+    if(sample){
+      const lim=await sample.limits();
+      const r=await sample(input,{cache:false,webSearch:!!lim.webSearch,onText:({text})=>{div.textContent=text;}});
+      answer=r.text; sources=r.sources||[];
+    } else if(cfg?.key){
+      const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.key},body:JSON.stringify({model:cfg.model,messages:input})});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      answer=(await r.json()).choices[0].message.content;
+    } else {
+      div.style.whiteSpace='';
+      div.innerHTML=getAiReply(txt)+'<br><small>Ответ по каталогу сайта.</small>';
+      chat.pop(); return;
+    }
+    div.textContent=answer; chat.push({role:'assistant',content:answer});
+    sources.slice(0,4).forEach(x=>{ if(!/^https?:/.test(x.url)) return; const a=document.createElement('a'); a.href=x.url; a.textContent='🔗 '+(x.title||x.url); a.target='_blank'; a.rel='noopener'; a.style.cssText='display:block;color:var(--gold)'; div.appendChild(a); });
+  }catch(err){
+    chat.pop(); div.textContent='ИИ сейчас не ответил ('+(err.code||err.message)+'). Попробуй ещё раз.';
+  }finally{ busy=false; aiMessages.scrollTop+=div.getBoundingClientRect().top-aiMessages.getBoundingClientRect().top-8; }
+}
+sampleP.then(x=>{
+  if(x) return;
+  const b=document.createElement('button'); b.className='ai-chip'; b.textContent='⚙️ Свой ИИ-ключ';
+  b.onclick=()=>{
+    const key=prompt('API-ключ (хранится только в этом браузере)'); if(!key) return;
+    const url=prompt('Адрес API (совместимый с OpenAI)','https://openrouter.ai/api/v1/chat/completions');
+    const model=prompt('Модель','openrouter/auto');
+    cfg={key,url,model}; try{ localStorage.setItem('tide_ai',JSON.stringify(cfg)); }catch(_){}
+  };
+  document.querySelector('.ai-chips').appendChild(b);
+});
+
+document.getElementById('aiSend').onclick = sendAi;
+aiInput.addEventListener('keydown', e => { if(e.key==='Enter') sendAi(); });
+document.querySelectorAll('.ai-chip[data-q]').forEach(c => c.onclick = () => { aiInput.value = c.dataset.q; sendAi(); });
+
+// Init
+renderParts();
+renderBudget();
+
+// Snowflakes
+const snow=document.getElementById('snow');
+for(let i=0;i<26;i++){
+  let f=document.createElement('span');f.className='flake';f.textContent='❄';
+  f.style.left=Math.random()*100+'%';f.style.animationDuration=(10+Math.random()*14)+'s';
+  f.style.animationDelay=(-Math.random()*18)+'s';f.style.fontSize=(9+Math.random()*14)+'px';
+  snow.appendChild(f);
+}
+</script>
+</body>
+</html>
